@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "AutoPassword",
+  "version": "1.0.0",
+  "description": "KeePass-style auto-type: fills your username and password, presses Sign In, and falls over to the next credential set if one fails.",
+  "permissions": ["storage", "tabs", "notifications"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "background/index.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": [
+        "shared/constants.js",
+        "content/detect.js",
+        "content/fill.js",
+        "content/toast.js",
+        "content/watch.js",
+        "content/index.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "action": {
+    "default_popup": "ui/popup.html",
+    "default_title": "AutoPassword",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "ui/options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
