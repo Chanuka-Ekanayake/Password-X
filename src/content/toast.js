@@ -3,14 +3,15 @@
 globalThis.AP = globalThis.AP || {};
 
 (() => {
-  // Mirrors ui/theme.css, duplicated because a shadow root inherits nothing from the
-  // page and content scripts have no stylesheet of their own on the page.
+  // Values mirror ui/theme.css (--surface, --border, --text, --brass, --text-on-brass).
+  // Duplicated, not imported: a shadow root inherits nothing and a content script has
+  // no stylesheet of its own on the page. Keep in step with theme.css by hand.
   const CSS_TEXT = `
     .t {
       position: fixed; right: 16px; bottom: 16px; max-width: 320px;
       display: flex; align-items: center; gap: 12px;
       padding: 12px 14px; border-radius: 10px;
-      background: #16181d; color: #e8eaed; border: 1px solid #2c2f36;
+      background: #141924; color: #e6eaf2; border: 1px solid #2a3344;
       box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
       font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
       transform: translateY(12px); opacity: 0;
@@ -21,9 +22,11 @@ globalThis.AP = globalThis.AP || {};
     button {
       font: inherit; font-weight: 600; cursor: pointer;
       padding: 5px 10px; border-radius: 6px;
-      background: transparent; border: 1px solid #6c9cff; color: #6c9cff;
+      background: transparent; border: 1px solid #e3a82f; color: #f2c45c;
     }
-    button:hover { background: #6c9cff; color: #0d0f13; }
+    button:hover { background: #e3a82f; color: #171b24; }
+    button:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { .t { transition: none; } }
   `;
 
   function show(text, options) {

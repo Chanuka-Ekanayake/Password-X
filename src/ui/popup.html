@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>AutoPassword</title>
+    <link rel="stylesheet" href="./theme.css" />
+    <link rel="stylesheet" href="./popup.css" />
+    <script src="../shared/constants.js"></script>
+  </head>
+  <body class="popup">
+    <header class="bar">
+      <span class="mark">
+        <svg class="mark-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path
+            d="M7.2 10.4V7.6a4.8 4.8 0 0 1 9.6 0v2.8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+          />
+          <rect x="4.2" y="10.4" width="15.6" height="10.4" rx="2.3" fill="currentColor" />
+          <circle cx="12" cy="14.6" r="1.5" class="mark-keyhole" />
+          <path d="M11.1 14.9h1.8l.45 3.1h-2.7z" class="mark-keyhole" />
+        </svg>
+        <span class="mark-word">AutoPassword</span>
+      </span>
+
+      <label class="switch" for="global-enabled">
+        <span class="switch-text" id="global-enabled-text">Active</span>
+        <input type="checkbox" id="global-enabled" />
+        <span class="switch-track"></span>
+      </label>
+    </header>
+
+    <main id="view" class="view">
+      <section class="site" aria-labelledby="host">
+        <h1 class="host" id="host">Reading this tab</h1>
+        <p class="pattern" id="pattern">&nbsp;</p>
+      </section>
+
+      <section class="panel" id="chain-panel" hidden aria-labelledby="chain-rubric">
+        <div class="panel-head">
+          <h2 class="rubric" id="chain-rubric">Credential chain</h2>
+          <span class="count" id="chain-count"></span>
+        </div>
+        <p class="hint" id="chain-hint">Tried from the top down until one gets you in.</p>
+        <ol class="chain" id="chain"></ol>
+      </section>
+
+      <section class="panel" id="toggles-panel" hidden aria-labelledby="toggles-rubric">
+        <h2 class="rubric" id="toggles-rubric">This site</h2>
+        <ul class="toggles">
+          <li>
+            <label class="switch" for="site-enabled">
+              <input type="checkbox" id="site-enabled" />
+              <span class="switch-track"></span>
+              <span class="switch-text">Fill here</span>
+            </label>
+          </li>
+          <li>
+            <label class="switch" for="site-autosubmit">
+              <input type="checkbox" id="site-autosubmit" />
+              <span class="switch-track"></span>
+              <span class="switch-text">Press Sign in</span>
+            </label>
+          </li>
+          <li>
+            <label class="switch" for="site-failover">
+              <input type="checkbox" id="site-failover" />
+              <span class="switch-track"></span>
+              <span class="switch-text">Try the next set</span>
+            </label>
+          </li>
+        </ul>
+      </section>
+
+      <section class="empty" id="unconfigured" hidden>
+        <h2 class="empty-title">No chain here yet</h2>
+        <p class="empty-body" id="unconfigured-body">
+          Save this site to start a credential chain for it.
+        </p>
+        <button type="button" class="btn btn-primary" id="save-site">Save this site</button>
+      </section>
+
+      <div class="actions" id="actions" hidden>
+        <button type="button" class="btn btn-primary" id="login-now">Log in now</button>
+        <button type="button" class="btn" id="edit-site">Edit chain</button>
+      </div>
+    </main>
+
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+
+    <footer class="foot">
+      <button type="button" class="btn-quiet" id="open-options">Open the dashboard</button>
+    </footer>
+
+    <script type="module" src="./popup.js"></script>
+  </body>
+</html>

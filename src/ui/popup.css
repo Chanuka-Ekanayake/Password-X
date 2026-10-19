@@ -1,0 +1,276 @@
+/* Popup: one column, 372px, built around the credential chain. The chain rail
+ * is the only place this surface raises its voice; everything else stays flat
+ * so the rail reads as the mechanism it describes. */
+
+.popup {
+  width: var(--popup-width);
+  min-height: 220px;
+  background: var(--surface);
+}
+
+/* --- Header --------------------------------------------------------------- */
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface-raised);
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  color: var(--brass);
+}
+
+.mark-glyph {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+
+.mark-keyhole {
+  fill: var(--surface-raised);
+}
+
+.mark-word {
+  color: var(--text-1);
+  font-family: var(--font-display);
+  font-stretch: var(--display-width);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* --- Current site --------------------------------------------------------- */
+
+.view {
+  display: grid;
+  gap: var(--sp-5);
+  padding: var(--sp-5);
+}
+
+.site {
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.host {
+  font-size: var(--fs-xl);
+  overflow-wrap: anywhere;
+}
+
+.pattern {
+  color: var(--text-3);
+  font-family: var(--font-code);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+/* --- Panels --------------------------------------------------------------- */
+
+.panel {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--r-md);
+  background: var(--surface-sunken);
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.count {
+  color: var(--text-3);
+  font-family: var(--font-code);
+  font-size: var(--fs-micro);
+}
+
+.hint {
+  margin-top: calc(var(--sp-2) * -1);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+/* --- The chain ------------------------------------------------------------ */
+
+.chain {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--sp-1);
+}
+
+/* The rail: one hairline running through every pin. It draws itself once when
+ * the popup opens — the only motion here that nobody asked for. */
+.chain::before {
+  content: '';
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 13px;
+  width: 1px;
+  background: var(--hairline);
+  transform-origin: top;
+  animation: rail var(--dur-3) var(--ease);
+}
+
+@keyframes rail {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.link-hit {
+  display: grid;
+  grid-template-columns: 14px 1.2em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.link-hit:hover {
+  background: var(--surface-raised);
+}
+
+.pin {
+  position: relative;
+  justify-self: center;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--text-3);
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  transition: background var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+
+.ord {
+  color: var(--text-3);
+  font-family: var(--font-code);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.who {
+  color: var(--text-1);
+  font-family: var(--font-code);
+  font-size: var(--fs-base);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stamp {
+  color: var(--text-3);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+
+.stamp[data-tone='ok'] {
+  color: var(--patina);
+}
+
+.stamp[data-tone='bad'] {
+  color: var(--oxide-text);
+}
+
+/* Active credential: the pin seats, the row takes a brass wash. */
+.link[aria-current='true'] .link-hit {
+  background: var(--brass-wash);
+  border-color: color-mix(in oklab, var(--brass) 35%, transparent);
+}
+
+.link[aria-current='true'] .pin {
+  background: var(--brass);
+  border-color: var(--brass-bright);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--brass) 22%, transparent);
+}
+
+.link[aria-current='true'] .ord,
+.link[aria-current='true'] .who {
+  color: var(--brass-text);
+}
+
+/* --- Per-site toggles ------------------------------------------------------ */
+
+.toggles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.toggles .switch {
+  width: 100%;
+}
+
+/* --- Empty state ----------------------------------------------------------- */
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--sp-3);
+  padding: var(--sp-5);
+  border: 1px dashed var(--hairline);
+  border-radius: var(--r-md);
+  background: var(--surface-sunken);
+}
+
+.empty-title {
+  font-size: var(--fs-lg);
+}
+
+.empty-body {
+  color: var(--text-2);
+  font-size: var(--fs-base);
+  line-height: var(--lh-snug);
+  max-width: 34ch;
+}
+
+/* --- Actions and footer ----------------------------------------------------- */
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--sp-3);
+}
+
+.actions .btn-primary {
+  min-height: 40px;
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--sp-2) var(--sp-4) var(--sp-3);
+  border-top: 1px solid var(--hairline-soft);
+}
+
+/* The whole popup is dimmed, not hidden, while the master switch is off: the
+ * site's settings stay readable, they just are not going to run. */
+.popup[data-global='off'] .view {
+  opacity: 0.55;
+}

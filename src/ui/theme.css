@@ -1,0 +1,425 @@
+/* AutoPassword design tokens.
+ *
+ * Direction: lock hardware. The ground is cold machined ink, the one accent is
+ * brass (the key), and the two signal colours are the things that happen to
+ * brass over time: patina for a credential that worked, oxide for one that did
+ * not. Nothing in popup.css or options.css hard-codes a colour; it all comes
+ * from here, so the light-scheme block below is the only place the palette
+ * flips.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* --- Ground and surfaces ------------------------------------------- */
+  --ground: #0e1118;
+  --surface: #141924;
+  --surface-raised: #1b2130;
+  --surface-sunken: #0a0d13;
+  --hairline: #252c3d;
+  --hairline-soft: #1d2433;
+
+  /* --- Text ----------------------------------------------------------- */
+  --text-1: #eceff6;
+  --text-2: #a7b0c4;
+  --text-3: #808ba3;
+  --text-on-brass: #171b24;
+
+  /* --- Brass: the single accent ---------------------------------------- */
+  --brass: #e3a82f;
+  --brass-bright: #f2c45c;
+  --brass-deep: #b9821d;
+  --brass-wash: #2a2415;
+  --brass-text: #f2c45c;
+
+  /* --- Signals: what brass turns into ---------------------------------- */
+  --patina: #3fb9a0;
+  --patina-wash: #112a26;
+  --oxide: #e2564f;
+  --oxide-wash: #2b1618;
+  --oxide-text: #f08a84;
+
+  /* --- Type ------------------------------------------------------------ */
+  /* Condensed industrial grotesque for anything that behaves like a plate
+   * stamped on hardware. Bahnschrift ships with Windows 10+, DIN Alternate
+   * with macOS; Arial Narrow is the floor. */
+  --font-display: 'Bahnschrift', 'DIN Alternate', 'DIN Condensed',
+    'Liberation Sans Narrow', 'Arial Narrow', system-ui, sans-serif;
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', -apple-system,
+    BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  /* Bahnschrift and DIN Alternate both carry a width axis; narrowing it is
+   * what makes the display face read as stamped hardware rather than as yet
+   * another bold sans. Faces without the axis simply ignore this. */
+  --display-width: 87.5%;
+  /* Credentials only. Passwords need 0/O and 1/l to be distinguishable. */
+  --font-code: 'Cascadia Mono', 'Consolas', ui-monospace, 'SF Mono', 'Menlo',
+    'DejaVu Sans Mono', monospace;
+
+  --fs-micro: 0.6875rem; /* 11px */
+  --fs-sm: 0.75rem; /* 12px */
+  --fs-base: 0.84375rem; /* 13.5px */
+  --fs-md: 0.9375rem; /* 15px */
+  --fs-lg: 1.1875rem; /* 19px */
+  --fs-xl: 1.5rem; /* 24px */
+  --fs-display: 1.875rem; /* 30px */
+
+  --lh-tight: 1.15;
+  --lh-snug: 1.35;
+  --lh-body: 1.55;
+
+  --tracking-display: 0.01em;
+  --tracking-wide: 0.06em;
+
+  /* --- Space ------------------------------------------------------------ */
+  --sp-1: 2px;
+  --sp-2: 4px;
+  --sp-3: 8px;
+  --sp-4: 12px;
+  --sp-5: 16px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 48px;
+
+  /* --- Radii: hierarchy, not one value everywhere ----------------------- */
+  --r-xs: 3px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-pill: 999px;
+
+  /* --- Depth ------------------------------------------------------------ */
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.45);
+  --shadow-2: 0 10px 28px -8px rgb(0 0 0 / 0.65);
+  --inset-top: inset 0 1px 0 rgb(255 255 255 / 0.05);
+
+  /* --- Motion ----------------------------------------------------------- */
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 320ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* --- Focus ------------------------------------------------------------ */
+  --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--brass-bright);
+
+  /* --- Fixed metrics ----------------------------------------------------- */
+  --popup-width: 372px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+
+    --ground: #e9ecf2;
+    --surface: #ffffff;
+    --surface-raised: #f4f6fa;
+    --surface-sunken: #dfe3ec;
+    --hairline: #c7cdda;
+    --hairline-soft: #dde1ea;
+
+    --text-1: #141924;
+    --text-2: #4a5468;
+    --text-3: #67718a;
+    --text-on-brass: #1a1304;
+
+    --brass: #cf9826;
+    --brass-bright: #e8b23c;
+    --brass-deep: #8a6212;
+    --brass-wash: #fbf0d6;
+    --brass-text: #7d5810;
+
+    --patina: #0e8871;
+    --patina-wash: #dcf2ed;
+    --oxide: #c0392f;
+    --oxide-wash: #fae1df;
+    --oxide-text: #99281f;
+
+    --shadow-1: 0 1px 2px rgb(20 25 36 / 0.1);
+    --shadow-2: 0 10px 28px -10px rgb(20 25 36 / 0.3);
+    --inset-top: inset 0 1px 0 rgb(255 255 255 / 0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 1ms;
+    --dur-2: 1ms;
+    --dur-3: 1ms;
+  }
+}
+
+/* --- Shared reset and primitives ---------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  font-size: 16px;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text-1);
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);
+  line-height: var(--lh-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-stretch: var(--display-width);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--tracking-display);
+}
+
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--r-xs);
+}
+
+::selection {
+  background: var(--brass);
+  color: var(--text-on-brass);
+}
+
+/* --- Buttons ------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  min-height: 34px;
+  padding: 0 var(--sp-5);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--inset-top);
+  color: var(--text-1);
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.btn:hover {
+  background: color-mix(in oklab, var(--surface-raised) 80%, var(--text-1));
+  border-color: color-mix(in oklab, var(--hairline) 60%, var(--brass));
+}
+
+.btn:active {
+  background: var(--surface-sunken);
+}
+
+.btn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--brass);
+  border-color: var(--brass-deep);
+  color: var(--text-on-brass);
+  font-family: var(--font-display);
+  font-stretch: var(--display-width);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: var(--tracking-display);
+}
+
+.btn-primary:hover {
+  background: var(--brass-bright);
+  border-color: var(--brass);
+}
+
+.btn-danger {
+  background: var(--oxide-wash);
+  border-color: color-mix(in oklab, var(--oxide) 45%, transparent);
+  color: var(--oxide-text);
+}
+
+.btn-danger:hover {
+  background: color-mix(in oklab, var(--oxide-wash) 70%, var(--oxide));
+  border-color: var(--oxide);
+}
+
+.btn-quiet {
+  min-height: 26px;
+  padding: 0 var(--sp-3);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.btn-quiet:hover {
+  background: var(--surface-raised);
+  border-color: var(--hairline-soft);
+  color: var(--text-1);
+}
+
+/* --- Rubric: the small plate that names a region ------------------------- */
+
+.rubric {
+  margin: 0;
+  color: var(--text-3);
+  font-family: var(--font-display);
+  font-stretch: var(--display-width);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wide);
+}
+
+/* --- Fields -------------------------------------------------------------- */
+
+.field {
+  display: grid;
+  gap: var(--sp-2);
+}
+
+.field > span {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+input[type='text'],
+input[type='search'],
+input[type='number'],
+input[type='password'],
+select,
+textarea {
+  width: 100%;
+  min-height: 32px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  background: var(--surface-sunken);
+  color: var(--text-1);
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);
+  transition: border-color var(--dur-1) var(--ease);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-3);
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: color-mix(in oklab, var(--hairline) 55%, var(--brass));
+}
+
+textarea {
+  min-height: 120px;
+  font-family: var(--font-code);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  resize: vertical;
+}
+
+/* --- Switch: used in both pages ------------------------------------------ */
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  cursor: pointer;
+  user-select: none;
+}
+
+.switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.switch-track {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 18px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-pill);
+  background: var(--surface-sunken);
+  transition: background var(--dur-2) var(--ease),
+    border-color var(--dur-2) var(--ease);
+}
+
+.switch-track::after {
+  content: '';
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: 12px;
+  border-radius: 50%;
+  background: var(--text-3);
+  transition: transform var(--dur-2) var(--ease),
+    background var(--dur-2) var(--ease);
+}
+
+.switch input:checked + .switch-track {
+  background: var(--brass-wash);
+  border-color: var(--brass-deep);
+}
+
+.switch input:checked + .switch-track::after {
+  transform: translateX(16px);
+  background: var(--brass);
+}
+
+.switch input:focus-visible + .switch-track {
+  box-shadow: var(--focus-ring);
+}
+
+.switch-text {
+  font-size: var(--fs-base);
+}
+
+/* --- Status line: the aria-live region ------------------------------------ */
+
+.status {
+  min-height: 20px;
+  padding: var(--sp-2) var(--sp-5);
+  border-top: 1px solid var(--hairline-soft);
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.status:empty {
+  border-top-color: transparent;
+}
+
+.status[data-tone='ok'] {
+  color: var(--patina);
+}
+
+.status[data-tone='error'] {
+  background: var(--oxide-wash);
+  border-top-color: var(--oxide);
+  color: var(--oxide-text);
+}

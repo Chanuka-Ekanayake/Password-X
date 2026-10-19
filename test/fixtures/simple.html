@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Simple Login</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; margin: 3rem auto; max-width: 22rem; }
+    label { display: block; margin-top: .75rem; font-weight: 600; }
+    input { width: 100%; padding: .5rem; box-sizing: border-box; }
+    button { margin-top: 1rem; padding: .5rem 1rem; }
+    .error { color: #b00020; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Acme Intranet</h1>
+  <!-- Machine-readable state for the E2E suite: login | error | success. -->
+  <div id="status" hidden></div>
+  <div id="error" class="error" role="alert"></div>
+
+  <!-- Classic form: submitting navigates, so the whole page reloads and the
+       content script has to be re-injected. This is the full-reload path. -->
+  <form id="login" method="get" action="simple.html">
+    <label for="u">Email</label>
+    <input id="u" name="u" type="text" autocomplete="username" placeholder="Email">
+    <label for="p">Password</label>
+    <input id="p" name="p" type="password" autocomplete="current-password" placeholder="Password">
+    <button id="submit" type="submit">Sign in</button>
+  </form>
+
+  <section id="dashboard" hidden><h2 id="welcome"></h2></section>
+
+  <script type="module">
+    import { accepts, ERROR_TEXT } from './credentials.js';
+
+    const setStatus = (s) => {
+      document.body.dataset.state = s;
+      document.getElementById('status').textContent = s;
+    };
+
+    const q = new URLSearchParams(location.search);
+    const u = q.get('u');
+    const p = q.get('p');
+
+    setStatus('login');
+    if (u !== null || p !== null) {
+      if (accepts(u ?? '', p ?? '')) {
+        document.getElementById('login').remove();
+        document.getElementById('dashboard').hidden = false;
+        document.getElementById('welcome').textContent = `Welcome, ${u}`;
+        setStatus('success');
+      } else {
+        document.getElementById('error').textContent = ERROR_TEXT;
+        setStatus('error');
+      }
+    }
+  </script>
+</body>
+</html>

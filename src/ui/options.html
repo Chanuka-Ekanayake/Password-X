@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AutoPassword</title>
+    <link rel="stylesheet" href="./theme.css" />
+    <link rel="stylesheet" href="./options.css" />
+    <script src="../shared/constants.js"></script>
+  </head>
+  <body class="options">
+    <header class="topbar">
+      <span class="mark">
+        <svg class="mark-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path
+            d="M7.2 10.4V7.6a4.8 4.8 0 0 1 9.6 0v2.8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.1"
+            stroke-linecap="round"
+          />
+          <rect x="4.2" y="10.4" width="15.6" height="10.4" rx="2.3" fill="currentColor" />
+          <circle cx="12" cy="14.6" r="1.5" class="mark-keyhole" />
+          <path d="M11.1 14.9h1.8l.45 3.1h-2.7z" class="mark-keyhole" />
+        </svg>
+        <span class="mark-word">AutoPassword</span>
+      </span>
+
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button
+          type="button"
+          class="tab"
+          id="tab-sites"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-sites"
+        >
+          Sites
+        </button>
+        <button
+          type="button"
+          class="tab"
+          id="tab-settings"
+          role="tab"
+          aria-selected="false"
+          tabindex="-1"
+          aria-controls="panel-settings"
+        >
+          Settings
+        </button>
+        <button
+          type="button"
+          class="tab"
+          id="tab-activity"
+          role="tab"
+          aria-selected="false"
+          tabindex="-1"
+          aria-controls="panel-activity"
+        >
+          Activity
+        </button>
+      </nav>
+
+      <label class="switch" for="global-enabled">
+        <span class="switch-text" id="global-enabled-text">Active</span>
+        <input type="checkbox" id="global-enabled" />
+        <span class="switch-track"></span>
+      </label>
+    </header>
+
+    <main class="shell">
+      <!-- Sites -->
+      <section id="panel-sites" class="panel-sites" role="tabpanel" aria-labelledby="tab-sites">
+        <div class="rail">
+          <div class="rail-head">
+            <label class="sr-only" for="site-search">Search sites</label>
+            <input type="search" id="site-search" placeholder="Search sites" />
+            <button type="button" class="btn" id="add-site">Add site</button>
+          </div>
+          <ul class="site-list" id="site-list"></ul>
+          <p class="rail-empty" id="site-list-empty" hidden>Nothing matches that search.</p>
+        </div>
+
+        <div class="detail">
+          <div class="empty" id="detail-empty">
+            <h2 class="empty-title">Pick a site</h2>
+            <p class="empty-body">
+              Each site holds a chain of credential sets. AutoPassword tries them from the top
+              down until one gets you in.
+            </p>
+          </div>
+
+          <article id="detail" hidden>
+            <header class="detail-head">
+              <h2 id="detail-title">Site</h2>
+              <button type="button" class="btn btn-danger" id="delete-site">Delete site</button>
+            </header>
+
+            <div class="confirm" id="delete-site-confirm" hidden>
+              <p class="confirm-text">
+                Delete <strong id="delete-site-name"></strong> and every credential set on it?
+                This cannot be undone.
+              </p>
+              <div class="confirm-actions">
+                <button type="button" class="btn btn-danger" id="delete-site-yes">Delete site</button>
+                <button type="button" class="btn" id="delete-site-no">Keep it</button>
+              </div>
+            </div>
+
+            <div class="field-grid">
+              <label class="field">
+                <span>Name</span>
+                <input type="text" id="site-label" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span>Address pattern</span>
+                <input type="text" id="site-pattern" class="code" autocomplete="off" spellcheck="false" />
+              </label>
+            </div>
+            <p class="hint">
+              <code>*</code> stands in for anything, so <code>https://mail.example.com/*</code>
+              covers the whole site.
+            </p>
+
+            <ul class="toggles">
+              <li>
+                <label class="switch" for="site-enabled">
+                  <input type="checkbox" id="site-enabled" />
+                  <span class="switch-track"></span>
+                  <span class="switch-text">Fill on this site</span>
+                </label>
+              </li>
+              <li>
+                <label class="switch" for="site-autosubmit">
+                  <input type="checkbox" id="site-autosubmit" />
+                  <span class="switch-track"></span>
+                  <span class="switch-text">Press Sign in after filling</span>
+                </label>
+              </li>
+              <li>
+                <label class="switch" for="site-failover">
+                  <input type="checkbox" id="site-failover" />
+                  <span class="switch-track"></span>
+                  <span class="switch-text">Try the next set when one fails</span>
+                </label>
+              </li>
+              <li>
+                <label class="field field-inline">
+                  <span>Stop after</span>
+                  <input type="number" id="site-maxattempts" min="1" max="10" step="1" />
+                  <span class="suffix">tries</span>
+                </label>
+              </li>
+            </ul>
+
+            <section class="chain-block" aria-labelledby="cred-rubric">
+              <div class="block-head">
+                <h3 class="rubric" id="cred-rubric">Credential chain</h3>
+                <button type="button" class="btn" id="add-cred">Add set</button>
+              </div>
+              <p class="hint">
+                Top to bottom is the order they are tried. Drag a handle, or focus one and press
+                the up and down arrows. A set that signed in recently jumps to the front on its
+                own.
+              </p>
+              <p class="hint" id="cred-empty" hidden>
+                No sets yet. Add one here, or log in by hand once and AutoPassword will learn it.
+              </p>
+              <ol class="cred-list" id="cred-list"></ol>
+            </section>
+          </article>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section
+        id="panel-settings"
+        class="panel-settings"
+        role="tabpanel"
+        aria-labelledby="tab-settings"
+        hidden
+      >
+        <section class="block" aria-labelledby="behaviour-rubric">
+          <h2 class="rubric" id="behaviour-rubric">Behaviour</h2>
+          <div class="field-grid">
+            <label class="field">
+              <span>Wait for the page to answer</span>
+              <input type="number" id="set-retry" min="500" max="30000" step="500" />
+              <small class="note">Milliseconds to watch after pressing Sign in before calling it a failure.</small>
+            </label>
+            <label class="field">
+              <span>Stop after</span>
+              <input type="number" id="set-maxattempts" min="1" max="10" step="1" />
+              <small class="note">The hard cap across every site. Keeps a bad chain from locking an account.</small>
+            </label>
+          </div>
+          <ul class="toggles">
+            <li>
+              <label class="switch" for="set-learn">
+                <input type="checkbox" id="set-learn" />
+                <span class="switch-track"></span>
+                <span class="switch-text">Learn credentials I type by hand</span>
+              </label>
+            </li>
+            <li>
+              <label class="switch" for="set-toasts">
+                <input type="checkbox" id="set-toasts" />
+                <span class="switch-track"></span>
+                <span class="switch-text">Show a note in the page when something is learned</span>
+              </label>
+            </li>
+          </ul>
+        </section>
+
+        <section class="block" aria-labelledby="patterns-rubric">
+          <h2 class="rubric" id="patterns-rubric">Failure wording</h2>
+          <p class="hint">
+            One regular expression per line, matched without case against text the page adds after
+            a sign-in. A match means that credential set failed.
+          </p>
+          <label class="field">
+            <span class="sr-only">Failure patterns</span>
+            <textarea id="set-patterns" spellcheck="false" rows="10"></textarea>
+          </label>
+        </section>
+
+        <section class="block" aria-labelledby="data-rubric">
+          <h2 class="rubric" id="data-rubric">Your data</h2>
+          <p class="hint">
+            Everything is stored unencrypted in this browser profile. An exported file holds your
+            passwords in plain text — keep it somewhere you would keep the passwords themselves.
+          </p>
+          <div class="data-row">
+            <button type="button" class="btn" id="export-data">Export to a file</button>
+          </div>
+          <div class="data-row">
+            <label class="field field-inline">
+              <span class="sr-only">File to import</span>
+              <input type="file" id="import-file" accept="application/json,.json" />
+            </label>
+            <label class="field field-inline">
+              <span>Import as</span>
+              <select id="import-mode">
+                <option value="merge">Merge with what is here</option>
+                <option value="replace">Replace everything</option>
+              </select>
+            </label>
+            <button type="button" class="btn" id="import-data">Import</button>
+          </div>
+        </section>
+      </section>
+
+      <!-- Activity -->
+      <section
+        id="panel-activity"
+        class="panel-activity"
+        role="tabpanel"
+        aria-labelledby="tab-activity"
+        hidden
+      >
+        <div class="block-head">
+          <h2 class="rubric">Recent activity</h2>
+          <button type="button" class="btn btn-danger" id="clear-log">Clear the log</button>
+        </div>
+
+        <div class="confirm" id="clear-log-confirm" hidden>
+          <p class="confirm-text">Clear every entry in the activity log?</p>
+          <div class="confirm-actions">
+            <button type="button" class="btn btn-danger" id="clear-log-yes">Clear it</button>
+            <button type="button" class="btn" id="clear-log-no">Keep it</button>
+          </div>
+        </div>
+
+        <p class="hint" id="log-empty" hidden>Nothing has happened yet.</p>
+
+        <table class="log" id="log-table">
+          <caption class="sr-only">Sign-in attempts and learned credentials, newest first</caption>
+          <thead>
+            <tr>
+              <th scope="col">When</th>
+              <th scope="col">Site</th>
+              <th scope="col">Event</th>
+              <th scope="col">Detail</th>
+            </tr>
+          </thead>
+          <tbody id="log-body"></tbody>
+        </table>
+      </section>
+    </main>
+
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+
+    <script type="module" src="./options.js"></script>
+  </body>
+</html>

@@ -1,0 +1,633 @@
+/* Options dashboard: a fixed top bar, a sites rail, and one detail column.
+ * The credential chain keeps the popup's rail-and-pin motif, because it is the
+ * same object seen with more room — ordering is the whole point of it. */
+
+.options {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--ground);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- Top bar ---------------------------------------------------------------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--sp-6);
+  padding: var(--sp-4) var(--sp-6);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-3);
+  color: var(--brass);
+}
+
+.mark-glyph {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.mark-keyhole {
+  fill: var(--surface);
+}
+
+.mark-word {
+  color: var(--text-1);
+  font-family: var(--font-display);
+  font-stretch: var(--display-width);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.tabs {
+  display: flex;
+  gap: var(--sp-1);
+  justify-self: center;
+  padding: 3px;
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--r-pill);
+  background: var(--surface-sunken);
+}
+
+.tab {
+  padding: var(--sp-2) var(--sp-5);
+  border: none;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--font-display);
+  font-stretch: var(--display-width);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  letter-spacing: var(--tracking-display);
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+
+.tab:hover {
+  color: var(--text-1);
+}
+
+.tab[aria-selected='true'] {
+  background: var(--brass);
+  color: var(--text-on-brass);
+}
+
+/* --- Shell -------------------------------------------------------------------- */
+
+.shell {
+  max-width: 1400px;
+  margin-inline: auto;
+  padding: var(--sp-6);
+  width: 100%;
+}
+
+.panel-sites {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
+}
+
+/* --- Sites rail ----------------------------------------------------------------- */
+
+.rail {
+  position: sticky;
+  top: 84px;
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.rail-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--sp-3);
+}
+
+.site-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--sp-1);
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+}
+
+.site-hit {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-3);
+  width: 100%;
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid transparent;
+  border-left: 2px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.site-hit:hover {
+  background: var(--surface);
+}
+
+.site-hit[aria-current='true'] {
+  background: var(--surface);
+  border-color: var(--hairline);
+  border-left-color: var(--brass);
+}
+
+.site-name {
+  color: var(--text-1);
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+
+.site-sets {
+  color: var(--text-3);
+  font-family: var(--font-code);
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.site-pattern {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-family: var(--font-code);
+  font-size: var(--fs-micro);
+  overflow-wrap: anywhere;
+}
+
+.site-hit[data-off='true'] .site-name,
+.site-hit[data-off='true'] .site-pattern {
+  opacity: 0.5;
+  text-decoration: line-through;
+  text-decoration-color: var(--text-3);
+}
+
+.rail-empty {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+/* --- Detail ------------------------------------------------------------------ */
+
+.detail > article,
+.block,
+.panel-activity,
+.empty {
+  padding: var(--sp-6);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+
+.detail > article {
+  display: grid;
+  gap: var(--sp-5);
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.detail-head h2 {
+  font-size: var(--fs-xl);
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  display: grid;
+  gap: var(--sp-3);
+  border-style: dashed;
+  background: transparent;
+}
+
+.empty-title {
+  font-size: var(--fs-lg);
+}
+
+.empty-body {
+  max-width: 54ch;
+  color: var(--text-2);
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--sp-4);
+}
+
+.field-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.field-inline input[type='number'] {
+  width: 80px;
+}
+
+.field-inline > span {
+  white-space: nowrap;
+}
+
+.suffix {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.note {
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.hint {
+  max-width: 68ch;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-snug);
+}
+
+.hint code,
+.code {
+  font-family: var(--font-code);
+}
+
+.hint code {
+  color: var(--brass-text);
+}
+
+.toggles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+/* --- Credential chain ---------------------------------------------------------- */
+
+.chain-block {
+  display: grid;
+  gap: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--hairline-soft);
+}
+
+.cred-list {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--sp-3);
+}
+
+.cred-list::before {
+  content: '';
+  position: absolute;
+  top: 24px;
+  bottom: 24px;
+  /* Lines up with the pin: card border + card padding + half the gutter. */
+  left: 27px;
+  width: 1px;
+  background: var(--hairline);
+}
+
+.cred {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--r-md);
+  background: var(--surface-sunken);
+  transition: border-color var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
+}
+
+.cred:first-child {
+  border-color: color-mix(in oklab, var(--brass) 40%, transparent);
+}
+
+.cred[data-dragging='true'] {
+  opacity: 0.4;
+}
+
+.cred[data-dropbefore='true'] {
+  border-top-color: var(--brass);
+  box-shadow: 0 -2px 0 -1px var(--brass);
+}
+
+.gutter {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--sp-3);
+}
+
+.ord {
+  color: var(--text-3);
+  font-family: var(--font-code);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.cred:first-child .ord {
+  color: var(--brass-text);
+}
+
+.pin {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--text-3);
+  border-radius: 50%;
+  background: var(--surface-sunken);
+}
+
+.cred:first-child .pin {
+  background: var(--brass);
+  border-color: var(--brass-bright);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--brass) 22%, transparent);
+}
+
+.grip {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-md);
+  line-height: 1;
+  cursor: grab;
+}
+
+.grip:hover {
+  border-color: var(--hairline);
+  color: var(--text-1);
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+.cred-main {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.cred-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--sp-3);
+}
+
+.cred-fields input {
+  /* The chain cards are sunken, so their fields have to come back up a level
+   * or they dissolve into the card in both schemes. */
+  background: var(--surface);
+  font-family: var(--font-code);
+  font-size: var(--fs-sm);
+}
+
+.secret {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-2);
+}
+
+.reveal {
+  min-width: 52px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  color: var(--text-2);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.reveal[aria-pressed='true'] {
+  border-color: var(--brass-deep);
+  background: var(--brass-wash);
+  color: var(--brass-text);
+}
+
+.cred-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+
+.stamp {
+  color: var(--text-3);
+  font-size: var(--fs-micro);
+}
+
+.stamp[data-tone='ok'] {
+  color: var(--patina);
+}
+
+.stamp[data-tone='bad'] {
+  color: var(--oxide-text);
+}
+
+/* --- Inline confirmation (never window.confirm) ---------------------------------- */
+
+.confirm {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--oxide);
+  border-radius: var(--r-md);
+  background: var(--oxide-wash);
+}
+
+.cred .confirm {
+  grid-column: 1 / -1;
+}
+
+.confirm-text {
+  color: var(--text-1);
+  font-size: var(--fs-base);
+}
+
+.confirm-actions {
+  display: flex;
+  gap: var(--sp-3);
+}
+
+/* --- Settings ---------------------------------------------------------------------- */
+
+.panel-settings {
+  display: grid;
+  gap: var(--sp-5);
+  max-width: 940px;
+}
+
+.block {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.data-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--sp-4);
+}
+
+input[type='file'] {
+  max-width: 260px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+input[type='file']::file-selector-button {
+  margin-right: var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  color: var(--text-1);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+/* --- Activity ------------------------------------------------------------------------ */
+
+.panel-activity {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.log {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.log th {
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text-3);
+  font-family: var(--font-display);
+  font-stretch: var(--display-width);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wide);
+  text-align: left;
+}
+
+.log td {
+  padding: var(--sp-3);
+  border-bottom: 1px solid var(--hairline-soft);
+  vertical-align: top;
+}
+
+.log td:first-child {
+  width: 15ch;
+  color: var(--text-3);
+  font-family: var(--font-code);
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.log .event[data-tone='ok'] {
+  color: var(--patina);
+}
+
+.log .event[data-tone='bad'] {
+  color: var(--oxide-text);
+}
+
+.log .detail-cell {
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+/* --- Narrow windows ---------------------------------------------------------------------- */
+
+@media (max-width: 920px) {
+  .panel-sites {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rail {
+    position: static;
+  }
+
+  .site-list {
+    max-height: 260px;
+  }
+
+  .topbar {
+    grid-template-columns: 1fr auto;
+    row-gap: var(--sp-4);
+  }
+
+  .tabs {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 560px) {
+  .shell {
+    padding: var(--sp-4);
+  }
+
+  .detail > article,
+  .block,
+  .panel-activity,
+  .empty {
+    padding: var(--sp-4);
+  }
+}

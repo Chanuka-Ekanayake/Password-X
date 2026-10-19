@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>SPA Login</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; margin: 3rem auto; max-width: 22rem; }
+    label { display: block; margin-top: .75rem; font-weight: 600; }
+    input { width: 100%; padding: .5rem; box-sizing: border-box; }
+    button { margin-top: 1rem; padding: .5rem 1rem; }
+    .error { color: #b00020; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Zenith (SPA)</h1>
+  <div id="status" hidden></div>
+  <main id="app">
+    <form id="login">
+      <label for="u">Email</label>
+      <input id="u" name="username" type="text" autocomplete="username" placeholder="Email">
+      <label for="p">Password</label>
+      <input id="p" name="password" type="password" autocomplete="current-password" placeholder="Password">
+      <button id="submit" type="submit">Sign in</button>
+    </form>
+  </main>
+  <section id="dashboard" hidden><h2 id="welcome"></h2></section>
+
+  <script type="module">
+    import { accepts, ERROR_TEXT } from './credentials.js';
+
+    // Test-visible record of what the APPLICATION actually received. Never
+    // populated from the DOM - only from component state - so a fill the
+    // framework never saw cannot show up here.
+    window.__ap = { attempts: [], submits: 0 };
+
+    const nativeValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    const fields = { u: document.getElementById('u'), p: document.getElementById('p') };
+    const state = { u: '', p: '' };
+    let committing = false;
+
+    // React-style controlled input. The DOM value is owned by `state`: an
+    // outside `el.value = x` hits this shadowing setter and is dropped on the
+    // floor, exactly as React's controlled <input value={state}> discards it on
+    // the next render. Only a call through HTMLInputElement.prototype's native
+    // setter reaches the DOM - and only the resulting `input` event moves state.
+    // This fixture exists to fail loudly if the extension ever stops using it.
+    for (const [key, el] of Object.entries(fields)) {
+      Object.defineProperty(el, 'value', {
+        configurable: true,
+        get() { return nativeValue.get.call(this); },
+        set(v) { if (committing) nativeValue.set.call(this, v); },
+      });
+      el.addEventListener('input', () => {
+        state[key] = nativeValue.get.call(el);
+        render();
+      });
+    }
+
+    function render() {
+      committing = true;
+      try {
+        for (const [key, el] of Object.entries(fields)) {
+          if (nativeValue.get.call(el) !== state[key]) el.value = state[key];
+        }
+      } finally {
+        committing = false;
+      }
+    }
+
+    const setStatus = (s) => {
+      document.body.dataset.state = s;
+      document.getElementById('status').textContent = s;
+    };
+    setStatus('login');
+
+    document.getElementById('login').addEventListener('submit', (ev) => {
+      ev.preventDefault();                       // no navigation, ever
+      window.__ap.submits += 1;
+      window.__ap.attempts.push({ username: state.u, password: state.p });
+
+      document.getElementById('error')?.remove();
+      if (accepts(state.u, state.p)) {
+        document.getElementById('app').remove();
+        document.getElementById('dashboard').hidden = false;
+        document.getElementById('welcome').textContent = `Welcome, ${state.u}`;
+        setStatus('success');
+        return;
+      }
+      // A freshly created node, so the extension's MutationObserver sees the
+      // error text as newly added rather than as pre-existing page content.
+      const node = document.createElement('p');
+      node.id = 'error';
+      node.className = 'error';
+      node.setAttribute('role', 'alert');
+      node.textContent = ERROR_TEXT;
+      document.getElementById('app').prepend(node);
+      setStatus('error');
+    });
+  </script>
+</body>
+</html>

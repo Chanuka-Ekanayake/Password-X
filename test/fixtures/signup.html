@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Create Account</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; margin: 3rem auto; max-width: 22rem; }
+    label { display: block; margin-top: .75rem; font-weight: 600; }
+    input { width: 100%; padding: .5rem; box-sizing: border-box; }
+    button { margin-top: 1rem; padding: .5rem 1rem; }
+  </style>
+</head>
+<body>
+  <h1>Create your account</h1>
+  <div id="status" hidden></div>
+  <!-- Two password fields: a registration form, not a login form. The extension
+       must leave every field on this page untouched. -->
+  <form id="signup">
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="username" placeholder="Email">
+    <label for="p1">Password</label>
+    <input id="p1" name="password" type="password" autocomplete="new-password" placeholder="Password">
+    <label for="p2">Confirm password</label>
+    <input id="p2" name="confirm" type="password" autocomplete="new-password" placeholder="Confirm password">
+    <button id="create" type="submit">Create account</button>
+  </form>
+
+  <script type="module">
+    window.__ap = { attempts: [] };
+    document.body.dataset.state = 'signup';
+    document.getElementById('status').textContent = 'signup';
+
+    document.getElementById('signup').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      window.__ap.attempts.push({
+        email: document.getElementById('email').value,
+        password: document.getElementById('p1').value,
+        confirm: document.getElementById('p2').value,
+      });
+      document.body.dataset.state = 'submitted';
+    });
+  </script>
+</body>
+</html>

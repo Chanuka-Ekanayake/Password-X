@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Delayed Login</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; margin: 3rem auto; max-width: 22rem; }
+    label { display: block; margin-top: .75rem; font-weight: 600; }
+    input { width: 100%; padding: .5rem; box-sizing: border-box; }
+    button { margin-top: 1rem; padding: .5rem 1rem; }
+    .error { color: #b00020; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Slowbank</h1>
+  <div id="status" hidden></div>
+  <main id="app">
+    <p id="pending" hidden>Checking your details</p>
+    <form id="login">
+      <label for="u">Email</label>
+      <input id="u" name="username" type="text" autocomplete="username" placeholder="Email">
+      <label for="p">Password</label>
+      <input id="p" name="password" type="password" autocomplete="current-password" placeholder="Password">
+      <button id="submit" type="submit">Sign in</button>
+    </form>
+  </main>
+  <section id="dashboard" hidden><h2 id="welcome"></h2></section>
+
+  <script type="module">
+    import { accepts, ERROR_TEXT } from './credentials.js';
+
+    // The point of this fixture: the verdict lands well after the submit, so a
+    // watcher that gives up too early sees a still-present login form and calls
+    // a good credential a failure.
+    const DELAY_MS = 2500;
+    window.__ap = { attempts: [], delayMs: DELAY_MS };
+
+    const app = document.getElementById('app');
+    const setStatus = (s) => {
+      document.body.dataset.state = s;
+      document.getElementById('status').textContent = s;
+    };
+    setStatus('login');
+
+    document.getElementById('login').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const username = document.getElementById('u').value;
+      const password = document.getElementById('p').value;
+      window.__ap.attempts.push({ username, password });
+      const stale = document.getElementById('error');
+      if (stale) stale.remove();
+      document.getElementById('pending').hidden = false;
+      setStatus('pending');
+
+      setTimeout(() => {
+        document.getElementById('pending').hidden = true;
+        if (accepts(username, password)) {
+          app.remove();
+          document.getElementById('dashboard').hidden = false;
+          document.getElementById('welcome').textContent = 'Welcome, ' + username;
+          setStatus('success');
+          return;
+        }
+        const node = document.createElement('p');
+        node.id = 'error';
+        node.className = 'error';
+        node.setAttribute('role', 'alert');
+        node.textContent = ERROR_TEXT;
+        app.prepend(node);
+        setStatus('error');
+      }, DELAY_MS);
+    });
+  </script>
+</body>
+</html>
