@@ -1,0 +1,321 @@
+// Message router and failover orchestration. All policy lives here; the content
+// script only senses and acts.
+import '../shared/constants.js';
+import { vault } from './vault.js';
+import { matchSite, defaultPatternFor } from './matcher.js';
+import { createAttemptStore, startAttempt, decideNext } from './attempts.js';
+import { diffCredentials } from './learning.js';
+
+const { AP_API, AP_MSG } = globalThis;
+const session = AP_API.storage.session;
+const attempts = createAttemptStore(session);
+
+// Mirrored into storage.session as well: the worker can be killed between the
+// toast appearing and the user clicking Undo.
+const undoCache = new Map();
+
+async function mintUndo(entry) {
+  const token = crypto.randomUUID();
+  undoCache.set(token, entry);
+  await session.set({ [`undo:${token}`]: entry });
+  return token;
+}
+
+async function takeUndo(token) {
+  const key = `undo:${token}`;
+  const entry = undoCache.get(token) ?? (await session.get(key))[key] ?? null;
+  undoCache.delete(token);
+  await session.remove(key);
+  return entry;
+}
+
+async function setBadge(tabId, text) {
+  if (tabId == null) return;
+  try {
+    await AP_API.action.setBadgeText({ tabId, text });
+    if (text) await AP_API.action.setBadgeBackgroundColor({ tabId, color: '#d64545' });
+  } catch {
+    // The tab went away mid-login; a badge is never worth failing a reply over.
+  }
+}
+
+function notify(message) {
+  try {
+    AP_API.notifications.create({
+      type: 'basic',
+      iconUrl: AP_API.runtime.getURL('icons/icon128.png'),
+      title: 'AutoPassword',
+      message,
+    });
+  } catch {
+    // Notifications are optional on Firefox/Linux builds.
+  }
+}
+
+function fillPayload(site, credential, settings) {
+  return {
+    username: credential.username,
+    password: credential.password,
+    credentialId: credential.id,
+    autoSubmit: site.autoSubmit !== false,
+    fieldHints: site.fieldHints ?? {},
+    retryDelayMs: settings.retryDelayMs,
+    errorPatterns: settings.errorPatterns,
+  };
+}
+
+// The user's explicit pick in the popup wins over the usual ordering, without
+// writing a fake success stamp into storage.
+function biasToActive(site) {
+  if (!site.activeCredentialId) return site;
+  return {
+    ...site,
+    credentials: (site.credentials ?? []).map((c) => (c.id === site.activeCredentialId ? { ...c, lastSuccessAt: Infinity } : c)),
+  };
+}
+
+async function matchFor(url, { includeDisabled = false } = {}) {
+  const sites = await vault.listSites();
+  const hit = matchSite(includeDisabled ? sites.map((s) => ({ ...s, enabled: true })) : sites, url);
+  return hit ? sites.find((s) => s.id === hit.id) : null;
+}
+
+async function beginFill(tabId, site, settings, credential, attempt, hasPass) {
+  await attempts.set(tabId, {
+    ...attempt,
+    // Once we have told the page to submit, the next sighting of the login form
+    // is evidence the credential failed.
+    phase: site.autoSubmit === false ? 'filling' : 'submitted',
+    passFilled: Boolean(attempt.passFilled || hasPass),
+  });
+  await setBadge(tabId, '');
+  return { ok: true, action: 'fill', ...fillPayload(site, credential, settings) };
+}
+
+// Shared tail of both failure routes (explicit outcome, and the login form
+// reappearing): stamp, log, then let the state machine decide.
+async function advance(tabId, site, settings, attempt, outcome) {
+  const credentialId = outcome.credentialId ?? attempt.currentCredentialId;
+  if (credentialId) await vault.stampCredential(site.id, credentialId, outcome.result === 'success');
+  await vault.appendLog({ siteId: site.id, credentialId, event: outcome.result, detail: outcome.reason ?? '' });
+
+  const decision = decideNext(biasToActive(site), settings, attempt, outcome);
+
+  if (decision.action === 'retry') {
+    // The page fills and submits this reply immediately, so the attempt is already
+    // 'submitted' by the time the next form sighting arrives. Leaving it at 'filling'
+    // would make that sighting re-fill the same credential before failing it over -
+    // two live attempts burnt per credential, which is how accounts get locked.
+    await attempts.set(tabId, {
+      ...decision.attempt,
+      phase: site.autoSubmit === false ? 'filling' : 'submitted',
+      passFilled: true,
+    });
+    return { ok: true, action: 'retry', ...fillPayload(site, decision.credential, settings) };
+  }
+
+  if (decision.status === 'success') {
+    await setBadge(tabId, '');
+    await attempts.clear(tabId);
+  } else {
+    // Keep the spent attempt (phase 'done') so the next FORM_DETECTED on this
+    // tab does not restart the chain and loop against the identity provider.
+    await attempts.set(tabId, { ...attempt, phase: 'done' });
+    if (decision.status === 'exhausted') {
+      await setBadge(tabId, '!');
+      notify(`No stored credential worked for ${site.label || site.urlPattern}.`);
+      await vault.appendLog({ siteId: site.id, event: 'exhausted', detail: decision.reason ?? '' });
+    }
+  }
+  return { ok: true, action: 'stop', status: decision.status, reason: decision.reason };
+}
+
+const handlers = {
+  async [AP_MSG.FORM_DETECTED](payload, sender) {
+    const tabId = sender?.tab?.id;
+    const settings = await vault.getSettings();
+    if (!settings.globalEnabled) return { ok: true, action: 'none', reason: 'disabled' };
+
+    const site = await matchFor(payload.url);
+    if (!site) return { ok: true, action: 'none', reason: 'no-site' };
+
+    const prior = tabId == null ? null : await attempts.get(tabId);
+    if (prior && prior.siteId === site.id) {
+      if (prior.phase === 'done') return { ok: true, action: 'none', reason: 'chain-finished' };
+      if (prior.phase === 'submitted' && prior.passFilled) {
+        return advance(tabId, site, settings, prior, { result: 'fail', reason: 'login form still present' });
+      }
+      // Same attempt still running - a two-step login's second screen, or a
+      // re-detect. Continue with the credential we already chose.
+      const current = (site.credentials ?? []).find((c) => c.id === prior.currentCredentialId);
+      if (current) return beginFill(tabId, site, settings, current, prior, payload.hasPass);
+    }
+
+    const started = startAttempt(biasToActive(site), settings);
+    if (!started) return { ok: true, action: 'none', reason: 'no-credentials' };
+    return beginFill(tabId, site, settings, started.credential, started.attempt, payload.hasPass);
+  },
+
+  async [AP_MSG.ATTEMPT_OUTCOME](payload, sender) {
+    const tabId = sender?.tab?.id;
+    const attempt = tabId == null ? null : await attempts.get(tabId);
+    if (!attempt) return { ok: true, action: 'stop', status: 'unknown' };
+
+    const site = await vault.getSite(attempt.siteId);
+    if (!site) {
+      await attempts.clear(tabId);
+      return { ok: true, action: 'stop', status: 'unknown' };
+    }
+    return advance(tabId, site, await vault.getSettings(), attempt, payload);
+  },
+
+  async [AP_MSG.CREDENTIAL_SUBMITTED](payload) {
+    const settings = await vault.getSettings();
+    if (!settings.learnCredentials) return { ok: true, learned: 'none', reason: 'learning off' };
+
+    let site = await matchFor(payload.url, { includeDisabled: true });
+    if (!site) {
+      site = await vault.upsertSite({
+        label: payload.title || new URL(payload.url).host,
+        urlPattern: defaultPatternFor(payload.url),
+      });
+    }
+    if (payload.fieldHints) {
+      site = await vault.upsertSite({ id: site.id, fieldHints: { ...site.fieldHints, ...payload.fieldHints } });
+    }
+
+    const diff = diffCredentials(site, payload);
+    if (diff.kind === 'none') return { ok: true, learned: 'none' };
+
+    let undoToken;
+    let message;
+    if (diff.kind === 'add') {
+      const cred = await vault.upsertCredential(site.id, diff.credential);
+      undoToken = await mintUndo({ kind: 'add', siteId: site.id, credentialId: cred.id });
+      message = `Saved login for ${cred.username}`;
+    } else {
+      await vault.upsertCredential(site.id, { id: diff.credentialId, password: payload.password });
+      undoToken = await mintUndo({
+        kind: 'update',
+        siteId: site.id,
+        credentialId: diff.credentialId,
+        previousPassword: diff.previousPassword,
+      });
+      message = `Updated password for ${diff.username}`;
+    }
+    await vault.appendLog({ siteId: site.id, event: `learn:${diff.kind}`, detail: message });
+    return { ok: true, learned: diff.kind, message, undoToken, siteId: site.id };
+  },
+
+  async [AP_MSG.UNDO_LEARN](payload) {
+    const entry = await takeUndo(payload.undoToken);
+    if (!entry) return { ok: true, undone: false };
+    if (entry.kind === 'add') await vault.deleteCredential(entry.siteId, entry.credentialId);
+    else await vault.upsertCredential(entry.siteId, { id: entry.credentialId, password: entry.previousPassword });
+    await vault.appendLog({ siteId: entry.siteId, credentialId: entry.credentialId, event: 'learn:undo', detail: entry.kind });
+    return { ok: true, undone: true };
+  },
+
+  async [AP_MSG.GET_POPUP_STATE](payload, sender) {
+    const url = payload?.url ?? sender?.tab?.url ?? '';
+    const tabId = payload?.tabId ?? sender?.tab?.id;
+    const settings = await vault.getSettings();
+    const site = url ? await matchFor(url, { includeDisabled: true }) : null;
+    return {
+      ok: true,
+      url,
+      settings,
+      site,
+      suggestedPattern: url.startsWith('http') ? defaultPatternFor(url) : '',
+      activeCredentialId: site?.activeCredentialId ?? null,
+      attempt: tabId == null ? null : await attempts.get(tabId),
+    };
+  },
+
+  async [AP_MSG.GET_ALL]() {
+    return { ok: true, ...(await vault.loadAll()) };
+  },
+
+  async [AP_MSG.SAVE_SITE](payload) {
+    return { ok: true, site: await vault.upsertSite(payload.site ?? payload) };
+  },
+
+  async [AP_MSG.DELETE_SITE](payload) {
+    await vault.deleteSite(payload.siteId);
+    return { ok: true };
+  },
+
+  async [AP_MSG.SAVE_CREDENTIAL](payload) {
+    return { ok: true, credential: await vault.upsertCredential(payload.siteId, payload.credential ?? payload.cred) };
+  },
+
+  async [AP_MSG.DELETE_CREDENTIAL](payload) {
+    await vault.deleteCredential(payload.siteId, payload.credentialId);
+    return { ok: true };
+  },
+
+  async [AP_MSG.REORDER_CREDENTIALS](payload) {
+    await vault.reorderCredentials(payload.siteId, payload.orderedIds);
+    return { ok: true, site: await vault.getSite(payload.siteId) };
+  },
+
+  async [AP_MSG.SET_ACTIVE_CREDENTIAL](payload) {
+    const site = await vault.upsertSite({ id: payload.siteId, activeCredentialId: payload.credentialId });
+    // A fresh pick starts a fresh chain.
+    if (payload.tabId != null) await attempts.clear(payload.tabId);
+    return { ok: true, site };
+  },
+
+  async [AP_MSG.SAVE_SETTINGS](payload) {
+    return { ok: true, settings: await vault.setSettings(payload.settings ?? payload) };
+  },
+
+  async [AP_MSG.EXPORT_DATA]() {
+    return { ok: true, json: await vault.exportJson() };
+  },
+
+  async [AP_MSG.IMPORT_DATA](payload) {
+    return { ok: true, ...(await vault.importJson(payload.json, payload.mode ?? 'merge')) };
+  },
+
+  async [AP_MSG.CLEAR_LOG]() {
+    await vault.clearLog();
+    return { ok: true };
+  },
+
+  async [AP_MSG.LOGIN_NOW](payload) {
+    const tabId = payload.tabId;
+    const url = payload.url ?? (await AP_API.tabs.get(tabId)).url;
+    const settings = await vault.getSettings();
+    const site = await matchFor(url);
+    if (!site) return { ok: true, action: 'none', reason: 'no-site' };
+
+    await attempts.clear(tabId);
+    const started = startAttempt(biasToActive(site), settings);
+    if (!started) return { ok: true, action: 'none', reason: 'no-credentials' };
+
+    const reply = await beginFill(tabId, site, settings, started.credential, started.attempt, true);
+    await AP_API.tabs.sendMessage(tabId, { type: AP_MSG.DO_FILL, payload: fillPayload(site, started.credential, settings) });
+    return reply;
+  },
+};
+
+async function dispatch(message, sender) {
+  const handler = handlers[message?.type];
+  if (!handler) return { ok: false, error: `unknown message ${message?.type}` };
+  return (await handler(message.payload ?? {}, sender)) ?? { ok: true };
+}
+
+AP_API.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // A thrown handler must never leave the content script waiting on a reply.
+  dispatch(message, sender).then(sendResponse, (err) => sendResponse({ ok: false, error: String(err) }));
+  return true; // keeps the async reply channel open
+});
+
+AP_API.tabs.onRemoved.addListener((tabId) => {
+  attempts.clear(tabId).catch(() => {});
+});
+
+AP_API.runtime.onInstalled.addListener(() => {
+  vault.loadAll().catch(() => {});
+});
