@@ -24,7 +24,8 @@ const MANUAL = { retryDelayMs: 1200 };
 
 /** Replace an input's contents with real key events, so a controlled input sees them. */
 async function retype(page, selector, text) {
-  await page.click(selector, { clickCount: 3 });
+  await page.click(selector);
+  await page.$eval(selector, (el) => el.select());
   await page.keyboard.press('Backspace');
   await page.type(selector, text, { delay: 10 });
 }
