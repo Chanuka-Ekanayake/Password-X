@@ -1,0 +1,45 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Never paste real passwords, usernames or internal host names. Replace them with placeholders.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Save a site with pattern http://localhost:5000/*
+        2. Open the login page
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: AutoPassword version
+      description: Shown on the browser's extensions page.
+      placeholder: 1.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      options: [Chrome, Edge, Firefox, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Activity log or console output
+      description: Optional. Dashboard > Activity, or the extension's service-worker console.
+      render: text

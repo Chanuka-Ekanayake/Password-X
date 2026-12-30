@@ -219,3 +219,9 @@ npm run test:all  # build, unit, e2e
 
 `node build.mjs` copies `src/` to `dist/chrome` and `dist/firefox`, swapping in the
 right manifest. There is no bundler — the files that ship are the files in `src/`.
+
+## Contributing
+
+Changes reach `main` only through a pull request that passes CI and is approved by the
+code owner. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, and
+[SECURITY.md](SECURITY.md) to report a security problem privately.
