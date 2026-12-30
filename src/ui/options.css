@@ -1,6 +1,6 @@
-/* Options dashboard: a fixed top bar, a sites rail, and one detail column.
- * The credential chain keeps the popup's rail-and-pin motif, because it is the
- * same object seen with more room — ordering is the whole point of it. */
+/* Options dashboard: a fixed top bar, a sites list, and one detail column.
+ * The credential chain uses the popup's numbered badges - it is the same ordered
+ * object seen with more room. */
 
 .options {
   min-height: 100vh;
@@ -39,7 +39,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-3);
-  color: var(--brass);
+  color: var(--accent);
 }
 
 .mark-glyph {
@@ -54,11 +54,8 @@
 
 .mark-word {
   color: var(--text-1);
-  font-family: var(--font-display);
-  font-stretch: var(--display-width);
-  font-size: var(--fs-lg);
+  font-size: var(--fs-md);
   font-weight: 600;
-  letter-spacing: 0.02em;
 }
 
 .tabs {
@@ -77,11 +74,9 @@
   border-radius: var(--r-pill);
   background: transparent;
   color: var(--text-2);
-  font-family: var(--font-display);
-  font-stretch: var(--display-width);
+  font-family: var(--font-ui);
   font-size: var(--fs-base);
   font-weight: 600;
-  letter-spacing: var(--tracking-display);
   cursor: pointer;
   transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
@@ -91,11 +86,18 @@
 }
 
 .tab[aria-selected='true'] {
-  background: var(--brass);
-  color: var(--text-on-brass);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-1);
+  color: var(--accent-text);
 }
 
 /* --- Shell -------------------------------------------------------------------- */
+
+.topbar-end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
 
 .shell {
   max-width: 1400px;
@@ -159,14 +161,36 @@
 }
 
 .site-hit[aria-current='true'] {
-  background: var(--surface);
-  border-color: var(--hairline);
-  border-left-color: var(--brass);
+  background: var(--accent-wash);
+  border-color: color-mix(in oklab, var(--accent) 35%, transparent);
+  border-left-color: var(--accent);
+}
+
+.site-hit[aria-current='true'] .site-name {
+  color: var(--accent-text);
+}
+
+.instance-tag {
+  display: inline-block;
+  margin-left: var(--sp-2);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-pill);
+  background: var(--accent-wash);
+  color: var(--accent-text);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+.detail-actions {
+  display: flex;
+  gap: var(--sp-3);
 }
 
 .site-name {
   color: var(--text-1);
-  font-size: var(--fs-md);
+  font-size: var(--fs-base);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -191,6 +215,39 @@
   opacity: 0.5;
   text-decoration: line-through;
   text-decoration-color: var(--text-3);
+}
+
+/* A group: the shared address once, then one row per instance, indented on a rule
+ * so it reads as "these belong to that". */
+.site-group {
+  padding: var(--sp-3) var(--sp-2) var(--sp-2);
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--r-md);
+}
+
+.group-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: var(--sp-2) var(--sp-3);
+  padding: 0 var(--sp-3) var(--sp-2);
+}
+
+.instance-list {
+  margin: 0 0 0 var(--sp-4);
+  padding: 0 0 0 var(--sp-2);
+  list-style: none;
+  display: grid;
+  gap: var(--sp-1);
+  border-left: 2px solid var(--hairline-soft);
+}
+
+.instance-hit {
+  padding-block: var(--sp-2);
+}
+
+.instance-hit .site-name {
+  font-weight: 500;
 }
 
 .rail-empty {
@@ -289,7 +346,7 @@
 }
 
 .hint code {
-  color: var(--brass-text);
+  color: var(--accent-text);
 }
 
 .toggles {
@@ -317,23 +374,11 @@
 }
 
 .cred-list {
-  position: relative;
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
   gap: var(--sp-3);
-}
-
-.cred-list::before {
-  content: '';
-  position: absolute;
-  top: 24px;
-  bottom: 24px;
-  /* Lines up with the pin: card border + card padding + half the gutter. */
-  left: 27px;
-  width: 1px;
-  background: var(--hairline);
 }
 
 .cred {
@@ -343,12 +388,17 @@
   padding: var(--sp-4);
   border: 1px solid var(--hairline-soft);
   border-radius: var(--r-md);
-  background: var(--surface-sunken);
+  background: var(--surface-raised);
   transition: border-color var(--dur-1) var(--ease), opacity var(--dur-1) var(--ease);
 }
 
+.cred:hover {
+  border-color: var(--hairline);
+}
+
 .cred:first-child {
-  border-color: color-mix(in oklab, var(--brass) 40%, transparent);
+  border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .cred[data-dragging='true'] {
@@ -356,8 +406,8 @@
 }
 
 .cred[data-dropbefore='true'] {
-  border-top-color: var(--brass);
-  box-shadow: 0 -2px 0 -1px var(--brass);
+  border-top-color: var(--accent);
+  box-shadow: 0 -2px 0 -1px var(--accent);
 }
 
 .gutter {
@@ -368,28 +418,25 @@
 }
 
 .ord {
-  color: var(--text-3);
-  font-family: var(--font-code);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  color: var(--text-2);
   font-size: var(--fs-sm);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .cred:first-child .ord {
-  color: var(--brass-text);
+  background: var(--accent);
+  color: var(--text-on-accent);
 }
 
 .pin {
-  width: 9px;
-  height: 9px;
-  border: 1.5px solid var(--text-3);
-  border-radius: 50%;
-  background: var(--surface-sunken);
-}
-
-.cred:first-child .pin {
-  background: var(--brass);
-  border-color: var(--brass-bright);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--brass) 22%, transparent);
+  display: none;
 }
 
 .grip {
@@ -427,8 +474,6 @@
 }
 
 .cred-fields input {
-  /* The chain cards are sunken, so their fields have to come back up a level
-   * or they dissolve into the card in both schemes. */
   background: var(--surface);
   font-family: var(--font-code);
   font-size: var(--fs-sm);
@@ -453,9 +498,9 @@
 }
 
 .reveal[aria-pressed='true'] {
-  border-color: var(--brass-deep);
-  background: var(--brass-wash);
-  color: var(--brass-text);
+  border-color: var(--accent-deep);
+  background: var(--accent-wash);
+  color: var(--accent-text);
 }
 
 .cred-meta {
@@ -471,11 +516,11 @@
 }
 
 .stamp[data-tone='ok'] {
-  color: var(--patina);
+  color: var(--ok);
 }
 
 .stamp[data-tone='bad'] {
-  color: var(--oxide-text);
+  color: var(--bad-text);
 }
 
 /* --- Inline confirmation (never window.confirm) ---------------------------------- */
@@ -484,9 +529,9 @@
   display: grid;
   gap: var(--sp-3);
   padding: var(--sp-4);
-  border: 1px solid var(--oxide);
+  border: 1px solid var(--bad);
   border-radius: var(--r-md);
-  background: var(--oxide-wash);
+  background: var(--bad-wash);
 }
 
 .cred .confirm {
@@ -514,6 +559,12 @@
 .block {
   display: grid;
   gap: var(--sp-4);
+}
+
+.subhead {
+  margin-top: var(--sp-3);
+  font-size: var(--fs-base);
+  font-weight: 600;
 }
 
 .data-row {
@@ -558,10 +609,7 @@ input[type='file']::file-selector-button {
   padding: var(--sp-2) var(--sp-3);
   border-bottom: 1px solid var(--hairline);
   color: var(--text-3);
-  font-family: var(--font-display);
-  font-stretch: var(--display-width);
   font-weight: 600;
-  letter-spacing: var(--tracking-wide);
   text-align: left;
 }
 
@@ -581,11 +629,11 @@ input[type='file']::file-selector-button {
 }
 
 .log .event[data-tone='ok'] {
-  color: var(--patina);
+  color: var(--ok);
 }
 
 .log .event[data-tone='bad'] {
-  color: var(--oxide-text);
+  color: var(--bad-text);
 }
 
 .log .detail-cell {

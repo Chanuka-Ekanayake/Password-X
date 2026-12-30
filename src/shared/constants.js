@@ -14,6 +14,8 @@ globalThis.AP_MSG = Object.freeze({
   FORM_DETECTED: 'FORM_DETECTED',
   ATTEMPT_OUTCOME: 'ATTEMPT_OUTCOME',
   CREDENTIAL_SUBMITTED: 'CREDENTIAL_SUBMITTED',
+  LEARN_CHECK: 'LEARN_CHECK',
+  LEARN_RESOLVE: 'LEARN_RESOLVE',
   UNDO_LEARN: 'UNDO_LEARN',
   // background -> content
   DO_FILL: 'DO_FILL',
@@ -27,6 +29,7 @@ globalThis.AP_MSG = Object.freeze({
   DELETE_CREDENTIAL: 'DELETE_CREDENTIAL',
   REORDER_CREDENTIALS: 'REORDER_CREDENTIALS',
   SET_ACTIVE_CREDENTIAL: 'SET_ACTIVE_CREDENTIAL',
+  SET_ACTIVE_INSTANCE: 'SET_ACTIVE_INSTANCE',
   SAVE_SETTINGS: 'SAVE_SETTINGS',
   EXPORT_DATA: 'EXPORT_DATA',
   IMPORT_DATA: 'IMPORT_DATA',
@@ -35,13 +38,21 @@ globalThis.AP_MSG = Object.freeze({
 });
 
 globalThis.AP_DEFAULTS = Object.freeze({
-  version: 1,
+  // Storage schema version. Bump it only together with a new step in
+  // background/vault.js MIGRATIONS that upgrades the previous version's data.
+  version: 2,
   settings: Object.freeze({
     globalEnabled: true,
     retryDelayMs: 4000,
+    // How long a page that still looks busy (locked form, spinner, our password
+    // still in the box) may take to answer before the attempt is judged.
+    verifyTimeoutMs: 20000,
     maxAttempts: 3,
     learnCredentials: true,
     toastEnabled: true,
+    // Set once the introduction tour has been finished or skipped.
+    tourSeen: false,
+    popupTourSeen: false,
     // Matched case-insensitively against text added to the DOM after a submit.
     errorPatterns: Object.freeze([
       'invalid (username|password|credential|login)',

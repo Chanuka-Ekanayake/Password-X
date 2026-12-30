@@ -6,7 +6,10 @@ globalThis.AP = globalThis.AP || {};
 (() => {
   const REPORT_DEBOUNCE_MS = 500;
   const SCAN_DELAY_MS = 150;
-  const MAX_HOPS = 4; // fill iterations per attempt chain - a hard stop against looping
+  // Fill iterations per chain - a hard stop against looping. Must exceed the largest
+  // allowed chain (10 sets, two hops each when two-step), or the last 'retry' reply is
+  // dropped unfilled and the background later fails that set without ever trying it.
+  const MAX_HOPS = 21;
 
   let lastReportUrl = '';
   let lastReportAt = 0;
@@ -16,6 +19,18 @@ globalThis.AP = globalThis.AP || {};
   let autoFilled = null; // what we typed, so we never "learn" our own fill back
   let busy = false;
   let scanTimer = 0;
+  // The user's verdict settings, as last seen in a background reply. Manual learning
+  // has to start watching synchronously at submit time, before any reply can arrive.
+  let verdictCfg = {
+    retryDelayMs: AP_DEFAULTS.settings.retryDelayMs,
+    verifyTimeoutMs: AP_DEFAULTS.settings.verifyTimeoutMs,
+    errorPatterns: AP_DEFAULTS.settings.errorPatterns,
+  };
+  const rememberCfg = (r) => {
+    if (r && r.errorPatterns) {
+      verdictCfg = { retryDelayMs: r.retryDelayMs, verifyTimeoutMs: r.verifyTimeoutMs, errorPatterns: r.errorPatterns };
+    }
+  };
 
   function send(type, payload) {
     try {
@@ -25,10 +40,20 @@ globalThis.AP = globalThis.AP || {};
     }
   }
 
+  // Started BEFORE the submit: many forms render their error synchronously inside
+  // the submit handler, and a watcher started afterwards never sees it appear.
   function watchOnce(p) {
-    return new Promise((resolve) => {
-      AP.watch.start({ retryDelayMs: p.retryDelayMs, errorPatterns: p.errorPatterns, onOutcome: resolve });
+    let stop = null;
+    const outcome = new Promise((resolve) => {
+      stop = AP.watch.start({
+        retryDelayMs: p.retryDelayMs,
+        verifyTimeoutMs: p.verifyTimeoutMs,
+        typedPassword: p.password,
+        errorPatterns: p.errorPatterns,
+        onOutcome: resolve,
+      });
     });
+    return { outcome, cancel: stop, arm: stop.arm };
   }
 
   function waitForPassword(hints, timeoutMs) {
@@ -57,6 +82,8 @@ globalThis.AP = globalThis.AP || {};
         guard = false; // everything past here came from the background: a fresh instruction
         lastFillKey = key;
         autoFilled = { username: current.username, password: current.password };
+        // A username-only screen of a two-step login has no verdict to watch for.
+        const watcher = f.pass || !current.password ? watchOnce(current) : null;
         const res = AP.fill.fillAndSubmit({
           user: f.user,
           pass: f.pass,
@@ -65,8 +92,12 @@ globalThis.AP = globalThis.AP || {};
           username: current.username,
           password: current.password,
           autoSubmit: current.autoSubmit !== false,
+          beforeSubmit: watcher ? watcher.arm : null,
         });
-        if (!res.filled || !res.submitted) break;
+        if (!res.filled || !res.submitted) {
+          if (watcher) watcher.cancel();
+          break;
+        }
         if (!f.pass && current.password) {
           // Two-step login: that was the username screen. The password screen belongs
           // to the same attempt, so wait for it rather than reporting an outcome -
@@ -74,7 +105,8 @@ globalThis.AP = globalThis.AP || {};
           if (await waitForPassword(current.fieldHints, current.retryDelayMs)) continue;
           break; // it never came; leave the verdict to the next FORM_DETECTED
         }
-        const outcome = await watchOnce(current);
+        const outcome = await watcher.outcome;
+        if (outcome.result === 'navigated') break; // the next page reports instead
         const reply = await send(AP_MSG.ATTEMPT_OUTCOME, {
           credentialId: current.credentialId,
           result: outcome.result,
@@ -98,6 +130,7 @@ globalThis.AP = globalThis.AP || {};
     lastReportAt = now;
     const reply = await send(AP_MSG.FORM_DETECTED, { url, hasUser: !!f.user, hasPass: !!f.pass });
     if (!reply || !reply.ok) return;
+    rememberCfg(reply);
     // 'retry' is what comes back when the login form reappearing after a full page
     // reload told the background the last credential failed. Same payload as 'fill',
     // and ignoring it would break failover on every classic (non-SPA) login form.
@@ -127,7 +160,12 @@ globalThis.AP = globalThis.AP || {};
     const sig = username + ' ' + password;
     if (sig === lastCapture) return; // a submit-button click fires both handlers
     lastCapture = sig;
-    send(AP_MSG.CREDENTIAL_SUBMITTED, {
+    if (busy) return; // our own fill is mid-flight; never judge two logins at once
+    // Watch from right now - this runs in the capture phase, before the page's own
+    // submit handler can render an error - and only save if the site accepts it.
+    busy = true;
+    const watcher = watchOnce({ ...verdictCfg, password });
+    const submitted = send(AP_MSG.CREDENTIAL_SUBMITTED, {
       url: location.href,
       username,
       password,
@@ -136,9 +174,38 @@ globalThis.AP = globalThis.AP || {};
         pass: AP.detect.selectorFor(f.pass),
         submit: AP.detect.selectorFor(f.submit),
       },
-    }).then((reply) => {
-      if (reply && reply.ok && reply.learned) showToast(reply);
     });
+    submitted.then((reply) => {
+      if (reply && reply.learned === 'pending') return;
+      watcher.cancel(); // nothing to learn (unchanged, or learning is off)
+      busy = false;
+    });
+    watcher.outcome.then(async (outcome) => {
+      const reply = await submitted;
+      if (!reply || reply.learned !== 'pending') return;
+      busy = false;
+      if (outcome.result === 'navigated') return; // the next page reports the verdict
+      resolveLearn(outcome.result);
+    });
+  }
+
+  async function resolveLearn(result) {
+    const reply = await send(AP_MSG.LEARN_RESOLVE, { result });
+    if (reply && reply.ok && reply.message) showToast(reply);
+  }
+
+  // After a login that reloaded the page, this page decides whether it worked.
+  async function finishPendingLearn() {
+    const reply = await send(AP_MSG.LEARN_CHECK, {});
+    if (!reply || !reply.pending) return;
+    rememberCfg(reply);
+    busy = true;
+    try {
+      const outcome = await watchOnce(reply).outcome;
+      if (outcome.result !== 'navigated') await resolveLearn(outcome.result);
+    } finally {
+      busy = false;
+    }
   }
 
   AP_API.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -188,5 +255,5 @@ globalThis.AP = globalThis.AP || {};
     }
   }).observe(document.documentElement, { subtree: true, childList: true });
 
-  scan();
+  finishPendingLearn().then(scan);
 })();

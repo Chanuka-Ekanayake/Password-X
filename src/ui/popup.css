@@ -1,11 +1,19 @@
-/* Popup: one column, 372px, built around the credential chain. The chain rail
- * is the only place this surface raises its voice; everything else stays flat
- * so the rail reads as the mechanism it describes. */
+/* Popup: one column, built around the credential chain. The instance switcher
+ * and the active row are the only accented things; everything else stays flat. */
 
 .popup {
   width: var(--popup-width);
   min-height: 220px;
+  /* Chrome caps a popup at 600px. Header and dock stay put; the middle scrolls. */
+  max-height: 600px;
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
+}
+
+.bar,
+.dock {
+  flex: none;
 }
 
 /* --- Header --------------------------------------------------------------- */
@@ -16,15 +24,15 @@
   justify-content: space-between;
   gap: var(--sp-4);
   padding: var(--sp-4) var(--sp-5);
-  border-bottom: 1px solid var(--hairline);
-  background: var(--surface-raised);
+  border-bottom: 1px solid var(--hairline-soft);
+  background: var(--surface);
 }
 
 .mark {
   display: inline-flex;
   align-items: center;
   gap: var(--sp-3);
-  color: var(--brass);
+  color: var(--accent);
 }
 
 .mark-glyph {
@@ -34,24 +42,52 @@
 }
 
 .mark-keyhole {
-  fill: var(--surface-raised);
+  fill: var(--surface);
 }
 
 .mark-word {
   color: var(--text-1);
-  font-family: var(--font-display);
-  font-stretch: var(--display-width);
   font-size: var(--fs-md);
   font-weight: 600;
-  letter-spacing: 0.02em;
 }
 
 /* --- Current site --------------------------------------------------------- */
 
 .view {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   display: grid;
-  gap: var(--sp-5);
-  padding: var(--sp-5);
+  align-content: start;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+}
+
+.dock {
+  border-top: 1px solid var(--hairline-soft);
+  background: var(--surface);
+}
+
+.dock .actions {
+  padding: var(--sp-4) var(--sp-5) var(--sp-3);
+}
+
+.instance-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+.instance-row > span {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.instance-row select {
+  font-weight: 600;
 }
 
 .site {
@@ -60,7 +96,7 @@
 }
 
 .host {
-  font-size: var(--fs-xl);
+  font-size: var(--fs-lg);
   overflow-wrap: anywhere;
 }
 
@@ -79,7 +115,7 @@
   padding: var(--sp-4);
   border: 1px solid var(--hairline-soft);
   border-radius: var(--r-md);
-  background: var(--surface-sunken);
+  background: var(--surface-raised);
 }
 
 .panel-head {
@@ -105,41 +141,24 @@
 /* --- The chain ------------------------------------------------------------ */
 
 .chain {
-  position: relative;
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
   gap: var(--sp-1);
-}
-
-/* The rail: one hairline running through every pin. It draws itself once when
- * the popup opens — the only motion here that nobody asked for. */
-.chain::before {
-  content: '';
-  position: absolute;
-  top: 16px;
-  bottom: 16px;
-  left: 13px;
-  width: 1px;
-  background: var(--hairline);
-  transform-origin: top;
-  animation: rail var(--dur-3) var(--ease);
-}
-
-@keyframes rail {
-  from {
-    transform: scaleY(0);
-  }
+  /* About five logins; more scroll inside the panel instead of pushing the page. */
+  max-height: 212px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .link-hit {
   display: grid;
-  grid-template-columns: 14px 1.2em minmax(0, 1fr) auto;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--sp-3);
   width: 100%;
-  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-2);
+  padding: var(--sp-3);
   border: 1px solid transparent;
   border-radius: var(--r-sm);
   background: transparent;
@@ -154,22 +173,21 @@
   background: var(--surface-raised);
 }
 
+/* The order number: the chain really is a sequence, tried top to bottom. */
 .pin {
-  position: relative;
-  justify-self: center;
-  width: 9px;
-  height: 9px;
-  border: 1.5px solid var(--text-3);
-  border-radius: 50%;
-  background: var(--surface-sunken);
-  transition: background var(--dur-2) var(--ease),
-    border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+  display: none;
 }
 
 .ord {
-  color: var(--text-3);
-  font-family: var(--font-code);
-  font-size: var(--fs-sm);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-sunken);
+  color: var(--text-2);
+  font-size: var(--fs-micro);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -189,28 +207,27 @@
 }
 
 .stamp[data-tone='ok'] {
-  color: var(--patina);
+  color: var(--ok);
 }
 
 .stamp[data-tone='bad'] {
-  color: var(--oxide-text);
+  color: var(--bad-text);
 }
 
-/* Active credential: the pin seats, the row takes a brass wash. */
+/* Active credential: the row takes the accent. */
 .link[aria-current='true'] .link-hit {
-  background: var(--brass-wash);
-  border-color: color-mix(in oklab, var(--brass) 35%, transparent);
+  background: var(--accent-wash);
+  border-color: color-mix(in oklab, var(--accent) 35%, transparent);
 }
 
-.link[aria-current='true'] .pin {
-  background: var(--brass);
-  border-color: var(--brass-bright);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--brass) 22%, transparent);
+.link[aria-current='true'] .ord {
+  background: var(--accent);
+  color: var(--text-on-accent);
 }
 
-.link[aria-current='true'] .ord,
 .link[aria-current='true'] .who {
-  color: var(--brass-text);
+  color: var(--accent-text);
+  font-weight: 600;
 }
 
 /* --- Per-site toggles ------------------------------------------------------ */
@@ -220,7 +237,7 @@
   padding: 0;
   list-style: none;
   display: grid;
-  gap: var(--sp-3);
+  gap: var(--sp-2);
 }
 
 .toggles .switch {
@@ -236,7 +253,7 @@
   padding: var(--sp-5);
   border: 1px dashed var(--hairline);
   border-radius: var(--r-md);
-  background: var(--surface-sunken);
+  background: var(--surface-raised);
 }
 
 .empty-title {
@@ -264,13 +281,25 @@
 
 .foot {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   padding: var(--sp-2) var(--sp-4) var(--sp-3);
-  border-top: 1px solid var(--hairline-soft);
 }
 
 /* The whole popup is dimmed, not hidden, while the master switch is off: the
  * site's settings stay readable, they just are not going to run. */
-.popup[data-global='off'] .view {
+.popup[data-global='off'] .view,
+.popup[data-global='off'] .actions {
   opacity: 0.55;
+}
+
+.instance-tag {
+  display: inline-block;
+  margin-left: var(--sp-3);
+  padding: 1px var(--sp-3);
+  border-radius: var(--r-pill);
+  background: var(--accent-wash);
+  color: var(--accent-text);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  vertical-align: middle;
 }

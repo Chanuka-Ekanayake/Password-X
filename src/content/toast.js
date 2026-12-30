@@ -3,7 +3,7 @@
 globalThis.AP = globalThis.AP || {};
 
 (() => {
-  // Values mirror ui/theme.css (--surface, --border, --text, --brass, --text-on-brass).
+  // Values mirror ui/theme.css (--surface, --hairline, --text-1, --accent).
   // Duplicated, not imported: a shadow root inherits nothing and a content script has
   // no stylesheet of its own on the page. Keep in step with theme.css by hand.
   const CSS_TEXT = `
@@ -11,7 +11,7 @@ globalThis.AP = globalThis.AP || {};
       position: fixed; right: 16px; bottom: 16px; max-width: 320px;
       display: flex; align-items: center; gap: 12px;
       padding: 12px 14px; border-radius: 10px;
-      background: #141924; color: #e6eaf2; border: 1px solid #2a3344;
+      background: #171d25; color: #e8edf4; border: 1px solid #2b3542;
       box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
       font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
       transform: translateY(12px); opacity: 0;
@@ -22,10 +22,10 @@ globalThis.AP = globalThis.AP || {};
     button {
       font: inherit; font-weight: 600; cursor: pointer;
       padding: 5px 10px; border-radius: 6px;
-      background: transparent; border: 1px solid #e3a82f; color: #f2c45c;
+      background: transparent; border: 1px solid #4c7dff; color: #8fadff;
     }
-    button:hover { background: #e3a82f; color: #171b24; }
-    button:focus-visible { outline: 2px solid #f2c45c; outline-offset: 2px; }
+    button:hover { background: #4c7dff; color: #fff; }
+    button:focus-visible { outline: 2px solid #4c7dff; outline-offset: 2px; }
     @media (prefers-reduced-motion: reduce) { .t { transition: none; } }
   `;
 

@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "AutoPassword",
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsH4OggtmtS7ZVV4qfEIl2lff9RUYNwiKlH2hhFTdxhwjdyrgwu+CrRSYP2sxJkzcaX/+9YoAQEJHPl4c/ZOZg6wjRjPce7mCPIH4tFojJ9uIxaFxjRIThxbefmHd5j5O5f6Ity1PjdNtjGFIN0tE9PAGahBnyh9xjgb9+wu3UgRQJCQFxBH4Rmaqz1FKI8FGZ4ZCqGFXCkdxORxwHCdiM300DqlKSJPGz9V5sRzzTZgicRO8YMwsjGlOufd85brb8jUMNZR2379lOWkwBc65MyKW+psthquUIqhVdXUlOGfz9TUG61r5yLNaRrcX9JlagZ13xBNowCtwITXjn87+pwIDAQAB",
   "description": "KeePass-style auto-type: fills your username and password, presses Sign In, and falls over to the next credential set if one fails.",
   "permissions": ["storage", "tabs", "notifications"],
   "host_permissions": ["<all_urls>"],

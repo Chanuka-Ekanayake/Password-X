@@ -5,6 +5,9 @@
 // one AP_MSG writes, then it reads again and re-renders. Nothing here touches
 // storage.
 
+import { CSV_TEMPLATE } from '../background/transfer.js';
+import { createTour, DASHBOARD_STEPS } from './tour.js';
+
 const el = (id) => document.getElementById(id);
 
 const ui = {
@@ -27,6 +30,8 @@ const ui = {
   detail: el('detail'),
   detailTitle: el('detail-title'),
   deleteSite: el('delete-site'),
+  addInstance: el('add-instance'),
+  siteInstance: el('site-instance'),
   deleteSiteConfirm: el('delete-site-confirm'),
   deleteSiteName: el('delete-site-name'),
   deleteSiteYes: el('delete-site-yes'),
@@ -44,12 +49,19 @@ const ui = {
   credList: el('cred-list'),
 
   setRetry: el('set-retry'),
+  setVerify: el('set-verify'),
   setMaxAttempts: el('set-maxattempts'),
   setLearn: el('set-learn'),
   setToasts: el('set-toasts'),
   setPatterns: el('set-patterns'),
 
   exportData: el('export-data'),
+  exportCsv: el('export-csv'),
+  downloadTemplate: el('download-template'),
+  importConfirm: el('import-confirm'),
+  importConfirmName: el('import-confirm-name'),
+  importConfirmYes: el('import-confirm-yes'),
+  importConfirmNo: el('import-confirm-no'),
   importFile: el('import-file'),
   importMode: el('import-mode'),
   importData: el('import-data'),
@@ -200,36 +212,91 @@ function renderSiteList() {
     (site) =>
       !term ||
       (site.label ?? '').toLowerCase().includes(term) ||
-      (site.urlPattern ?? '').toLowerCase().includes(term)
+      (site.urlPattern ?? '').toLowerCase().includes(term) ||
+      (site.instance ?? '').toLowerCase().includes(term)
   );
 
   ui.siteList.replaceChildren();
   ui.siteListEmpty.hidden = matches.length > 0 || data.sites.length === 0;
 
+  // Instances (the same address saved more than once) sit together under one heading.
+  const groups = new Map();
   for (const site of matches) {
-    const li = document.createElement('li');
+    const key = (site.urlPattern ?? '').trim().toLowerCase();
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(site);
+  }
+
+  const setCount = (site) => {
+    const n = (site.credentials ?? []).length;
+    return n === 1 ? '1 set' : `${n} sets`;
+  };
+
+  function siteButton(site, { asInstance }) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'site-hit';
+    button.className = asInstance ? 'site-hit instance-hit' : 'site-hit';
     button.dataset.siteId = site.id;
     if (site.id === selectedId) button.setAttribute('aria-current', 'true');
     if (site.enabled === false) button.dataset.off = 'true';
 
     const name = document.createElement('span');
     name.className = 'site-name';
-    name.textContent = site.label || site.urlPattern || 'Untitled site';
+    if (asInstance) {
+      name.textContent = site.instance || site.label || 'Unnamed instance';
+    } else {
+      name.textContent = site.label || site.urlPattern || 'Untitled site';
+      if (site.instance) {
+        const tag = document.createElement('span');
+        tag.className = 'instance-tag';
+        tag.textContent = site.instance;
+        name.append(tag);
+      }
+    }
 
     const sets = document.createElement('span');
     sets.className = 'site-sets';
-    const count = (site.credentials ?? []).length;
-    sets.textContent = count === 1 ? '1 set' : `${count} sets`;
+    sets.textContent = setCount(site);
+    button.append(name, sets);
 
-    const pattern = document.createElement('span');
-    pattern.className = 'site-pattern';
-    pattern.textContent = site.urlPattern ?? '';
+    if (!asInstance) {
+      const pattern = document.createElement('span');
+      pattern.className = 'site-pattern';
+      pattern.textContent = site.urlPattern ?? '';
+      button.append(pattern);
+    }
+    return button;
+  }
 
-    button.append(name, sets, pattern);
-    li.append(button);
+  for (const members of groups.values()) {
+    const li = document.createElement('li');
+    if (members.length === 1) {
+      li.append(siteButton(members[0], { asInstance: false }));
+    } else {
+      li.className = 'site-group';
+      const head = document.createElement('div');
+      head.className = 'group-head';
+      const title = document.createElement('span');
+      title.className = 'site-name';
+      title.textContent = members[0].label || members[0].urlPattern || 'Untitled site';
+      const count = document.createElement('span');
+      count.className = 'site-sets';
+      count.textContent = `${members.length} instances`;
+      const pattern = document.createElement('span');
+      pattern.className = 'site-pattern';
+      pattern.textContent = members[0].urlPattern ?? '';
+      head.append(title, count, pattern);
+
+      const list = document.createElement('ul');
+      list.className = 'instance-list';
+      list.setAttribute('aria-label', `Instances of ${title.textContent}`);
+      for (const site of members) {
+        const item = document.createElement('li');
+        item.append(siteButton(site, { asInstance: true }));
+        list.append(item);
+      }
+      li.append(head, list);
+    }
     ui.siteList.append(li);
   }
 }
@@ -354,10 +421,17 @@ function renderDetail() {
   if (!site) return;
 
   ui.detailTitle.textContent = site.label || site.urlPattern || 'Untitled site';
+  if (site.instance) {
+    const tag = document.createElement('span');
+    tag.className = 'instance-tag';
+    tag.textContent = site.instance;
+    ui.detailTitle.append(tag);
+  }
   ui.deleteSiteName.textContent = site.label || site.urlPattern || 'this site';
   ui.deleteSiteConfirm.hidden = true;
 
   setFieldValue(ui.siteLabel, site.label ?? '');
+  setFieldValue(ui.siteInstance, site.instance ?? '');
   setFieldValue(ui.sitePattern, site.urlPattern ?? '');
   ui.siteEnabled.checked = site.enabled !== false;
   ui.siteAutoSubmit.checked = site.autoSubmit !== false;
@@ -374,6 +448,7 @@ function renderDetail() {
 function renderSettings() {
   const s = { ...AP_DEFAULTS.settings, ...data.settings };
   setFieldValue(ui.setRetry, String(s.retryDelayMs));
+  setFieldValue(ui.setVerify, String(s.verifyTimeoutMs));
   setFieldValue(ui.setMaxAttempts, String(s.maxAttempts));
   ui.setLearn.checked = s.learnCredentials !== false;
   ui.setToasts.checked = s.toastEnabled !== false;
@@ -476,12 +551,47 @@ ui.addSite.addEventListener('click', async () => {
 function saveSitePatch(patch, okText) {
   const site = selectedSite();
   if (!site) return;
-  mutate(AP_MSG.SAVE_SITE, { site: { ...site, ...patch } }, okText);
+  mutate(AP_MSG.SAVE_SITE, { site: { id: site.id, ...patch } }, okText);
 }
 
 ui.siteLabel.addEventListener('change', (event) =>
   saveSitePatch({ label: event.target.value.trim() }, 'Name saved.')
 );
+
+ui.siteInstance.addEventListener('change', (event) =>
+  saveSitePatch({ instance: event.target.value.trim() }, 'Instance name saved.')
+);
+
+// A new instance of the same address: same pattern and switches, its own chain.
+ui.addInstance.addEventListener('click', async () => {
+  const site = selectedSite();
+  if (!site) return;
+  const siblings = data.sites.filter((s) => s.urlPattern === site.urlPattern).length;
+  const reply = await mutate(
+    AP_MSG.SAVE_SITE,
+    {
+      site: {
+        label: site.label,
+        instance: `Instance ${siblings + 1}`,
+        urlPattern: site.urlPattern,
+        fieldHints: site.fieldHints ?? {},
+        // Only what is set - an undefined here would overwrite the vault's defaults.
+        ...Object.fromEntries(
+          ['enabled', 'autoSubmit', 'failover', 'maxAttempts']
+            .filter((k) => site[k] !== undefined)
+            .map((k) => [k, site[k]])
+        ),
+      },
+    },
+    'Instance added. Name it, then add its credential sets.'
+  );
+  if (reply?.site?.id) {
+    selectedId = reply.site.id;
+    render();
+    ui.siteInstance.focus();
+    ui.siteInstance.select();
+  }
+});
 
 ui.sitePattern.addEventListener('change', (event) => {
   const value = event.target.value.trim();
@@ -574,7 +684,7 @@ ui.credList.addEventListener('change', (event) => {
 
   mutate(
     AP_MSG.SAVE_CREDENTIAL,
-    { siteId: site.id, credential: { ...credential, [key]: event.target.value } },
+    { siteId: site.id, credential: { id: credential.id, [key]: event.target.value } },
     'Set saved.'
   );
 });
@@ -696,6 +806,15 @@ ui.setRetry.addEventListener('change', (event) => {
   );
 });
 
+ui.setVerify.addEventListener('change', (event) => {
+  const value = clamp(event.target.value, 1000, 120000, AP_DEFAULTS.settings.verifyTimeoutMs);
+  mutate(
+    AP_MSG.SAVE_SETTINGS,
+    { settings: { verifyTimeoutMs: value } },
+    `Giving slow servers up to ${value} ms.`
+  );
+});
+
 ui.setMaxAttempts.addEventListener('change', (event) => {
   const value = clamp(event.target.value, 1, 10, AP_DEFAULTS.settings.maxAttempts);
   mutate(
@@ -747,50 +866,85 @@ ui.setPatterns.addEventListener('change', (event) => {
 
 // --- Data events ----------------------------------------------------------------------------
 
-ui.exportData.addEventListener('click', async () => {
-  const reply = await send(AP_MSG.EXPORT_DATA);
-  if (!reply.ok) {
-    setStatus(reply.error || 'Export failed.', 'error');
-    return;
-  }
-  const json = reply.json ?? reply.data ?? '';
-  if (!json) {
-    setStatus('The background returned nothing to export.', 'error');
-    return;
-  }
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+// A BOM up front so Excel opens the CSV as UTF-8 instead of mangling accents.
+function download(text, name, type) {
+  const parts = type === 'text/csv' ? ['\uFEFF', text] : [text];
+  const url = URL.createObjectURL(new Blob(parts, { type }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `autopassword-${new Date().toISOString().slice(0, 10)}.json`;
+  link.download = name;
   link.click();
-  URL.revokeObjectURL(url);
-  setStatus('Exported. The file holds your passwords in plain text.', 'ok');
-});
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
-ui.importData.addEventListener('click', async () => {
-  const file = ui.importFile.files?.[0];
-  if (!file) {
-    setStatus('Choose a file to import first.', 'error');
+const today = () => new Date().toISOString().slice(0, 10);
+
+async function exportAs(format) {
+  const reply = await send(AP_MSG.EXPORT_DATA, { format });
+  const text = format === 'csv' ? reply.csv : reply.json;
+  if (!reply.ok || !text) {
+    setStatus(reply.error || 'Nothing came back to download.', 'error');
     return;
   }
+  download(text, `autopassword-${today()}.${format}`, format === 'csv' ? 'text/csv' : 'application/json');
+  setStatus('Downloaded. The file holds your passwords in plain text.', 'ok');
+}
+
+ui.exportCsv.addEventListener('click', () => exportAs('csv'));
+ui.exportData.addEventListener('click', () => exportAs('json'));
+
+ui.downloadTemplate.addEventListener('click', () => {
+  download(CSV_TEMPLATE, 'autopassword-template.csv', 'text/csv');
+  setStatus('Template downloaded. Replace the example rows with your own.', 'ok');
+});
+
+async function runImport() {
+  const file = ui.importFile.files?.[0];
   const mode = ui.importMode.value;
-  let json;
+  let text;
   try {
-    json = await file.text();
+    text = await file.text();
   } catch (err) {
     setStatus(`Could not read that file: ${String(err?.message ?? err)}`, 'error');
     return;
   }
-  const reply = await mutate(AP_MSG.IMPORT_DATA, { json, mode }, null);
+  const format = /\.json$/i.test(file.name) || /^\s*\{/.test(text) ? 'json' : 'csv';
+  const reply = await mutate(AP_MSG.IMPORT_DATA, { text, format, mode }, null);
   if (!reply) return;
-  const count = reply.sites ?? reply.result?.sites;
-  setStatus(
-    count === undefined
-      ? 'Imported.'
-      : `Imported ${count} ${count === 1 ? 'site' : 'sites'} (${mode}).`,
-    'ok'
-  );
+
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  let summary =
+    format === 'csv'
+      ? `Uploaded: ${plural(reply.sites, 'new site', 'new sites')}, ${plural(reply.added, 'login added', 'logins added')}, ${plural(reply.updated, 'password updated', 'passwords updated')}.`
+      : `Uploaded ${plural(reply.sites ?? 0, 'site', 'sites')} from the backup.`;
+  if (reply.errors?.length) summary += ` Skipped ${plural(reply.errors.length, 'row', 'rows')}: ${reply.errors.join('; ')}`;
+  setStatus(summary, reply.errors?.length ? 'error' : 'ok');
   ui.importFile.value = '';
+}
+
+ui.importData.addEventListener('click', () => {
+  const file = ui.importFile.files?.[0];
+  if (!file) {
+    setStatus('Choose a CSV or JSON file to upload first.', 'error');
+    return;
+  }
+  if (ui.importMode.value === 'replace') {
+    ui.importConfirmName.textContent = file.name;
+    ui.importConfirm.hidden = false;
+    ui.importConfirmYes.focus();
+    return;
+  }
+  runImport();
+});
+
+ui.importConfirmNo.addEventListener('click', () => {
+  ui.importConfirm.hidden = true;
+  ui.importData.focus();
+});
+
+ui.importConfirmYes.addEventListener('click', () => {
+  ui.importConfirm.hidden = true;
+  runImport();
 });
 
 // --- Activity events ---------------------------------------------------------------------------
@@ -812,8 +966,20 @@ ui.clearLogYes.addEventListener('click', async () => {
 
 // --- Boot ------------------------------------------------------------------------------------
 
-// The popup links straight to a site with #site=<id>.
+// The popup links straight to a site with #site=<id>, or to the tour with #tour.
 const deepLink = /^#site=(.+)$/.exec(location.hash);
 if (deepLink) selectedId = decodeURIComponent(deepLink[1]);
 
-load();
+const tour = createTour({
+  steps: DASHBOARD_STEPS,
+  selectTab,
+  onDone() {
+    if (data.settings.tourSeen !== true) mutate(AP_MSG.SAVE_SETTINGS, { settings: { tourSeen: true } }, null);
+  },
+});
+el('start-tour').addEventListener('click', () => tour.start());
+
+// New users meet the tour once, by itself; after that it is on request only.
+load().then(() => {
+  if (location.hash === '#tour' || data.settings.tourSeen !== true) tour.start();
+});

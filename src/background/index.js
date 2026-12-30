@@ -2,7 +2,7 @@
 // script only senses and acts.
 import '../shared/constants.js';
 import { vault } from './vault.js';
-import { matchSite, defaultPatternFor } from './matcher.js';
+import { matchSite, matchSites, defaultPatternFor } from './matcher.js';
 import { createAttemptStore, startAttempt, decideNext } from './attempts.js';
 import { diffCredentials } from './learning.js';
 
@@ -60,6 +60,7 @@ function fillPayload(site, credential, settings) {
     autoSubmit: site.autoSubmit !== false,
     fieldHints: site.fieldHints ?? {},
     retryDelayMs: settings.retryDelayMs,
+    verifyTimeoutMs: settings.verifyTimeoutMs,
     errorPatterns: settings.errorPatterns,
   };
 }
@@ -130,6 +131,66 @@ async function advance(tabId, site, settings, attempt, outcome) {
   return { ok: true, action: 'stop', status: decision.status, reason: decision.reason };
 }
 
+const LEARN_TTL_MS = 60_000;
+const learnKey = (tabId) => `learn:${tabId}`;
+
+const verdictConfig = (settings) => ({
+  retryDelayMs: settings.retryDelayMs,
+  verifyTimeoutMs: settings.verifyTimeoutMs,
+  errorPatterns: settings.errorPatterns,
+});
+
+// Pending learn for this tab, only to the frame that submitted it (iframe logins
+// keep their frameId across navigations) and only while fresh.
+async function peekLearn(sender) {
+  const tabId = sender?.tab?.id;
+  if (tabId == null) return null;
+  const pending = (await session.get(learnKey(tabId)))[learnKey(tabId)];
+  if (!pending || pending.frameId !== (sender.frameId ?? 0)) return null;
+  if (Date.now() - pending.at > LEARN_TTL_MS) {
+    await session.remove(learnKey(tabId));
+    return null;
+  }
+  return pending;
+}
+
+// The login worked: write what was typed back to the vault.
+async function commitLearn(payload, settings) {
+  let site = await matchFor(payload.url, { includeDisabled: true });
+  if (!site) {
+    site = await vault.upsertSite({
+      label: payload.title || new URL(payload.url).host,
+      urlPattern: defaultPatternFor(payload.url),
+    });
+  }
+  if (payload.fieldHints) {
+    site = await vault.upsertSite({ id: site.id, fieldHints: { ...site.fieldHints, ...payload.fieldHints } });
+  }
+
+  const diff = diffCredentials(site, payload);
+  if (diff.kind === 'none') return { ok: true, learned: 'none' };
+
+  let undoToken;
+  let message;
+  if (diff.kind === 'add') {
+    const cred = await vault.upsertCredential(site.id, diff.credential);
+    undoToken = await mintUndo({ kind: 'add', siteId: site.id, credentialId: cred.id });
+    message = `Saved login for ${cred.username}`;
+  } else {
+    await vault.upsertCredential(site.id, { id: diff.credentialId, password: payload.password });
+    undoToken = await mintUndo({
+      kind: 'update',
+      siteId: site.id,
+      credentialId: diff.credentialId,
+      previousPassword: diff.previousPassword,
+    });
+    message = `Updated password for ${diff.username}`;
+  }
+  await vault.appendLog({ siteId: site.id, event: `learn:${diff.kind}`, detail: message });
+  // No message means no toast - the content script only shows one when there is text.
+  return { ok: true, learned: diff.kind, message: settings.toastEnabled === false ? '' : message, undoToken, siteId: site.id };
+}
+
 const handlers = {
   async [AP_MSG.FORM_DETECTED](payload, sender) {
     const tabId = sender?.tab?.id;
@@ -169,42 +230,42 @@ const handlers = {
     return advance(tabId, site, await vault.getSettings(), attempt, payload);
   },
 
-  async [AP_MSG.CREDENTIAL_SUBMITTED](payload) {
+  // A hand-typed login is only HELD here. It is written once the site accepts it
+  // (LEARN_RESOLVE), so a mistyped password can never overwrite a good one.
+  async [AP_MSG.CREDENTIAL_SUBMITTED](payload, sender) {
     const settings = await vault.getSettings();
     if (!settings.learnCredentials) return { ok: true, learned: 'none', reason: 'learning off' };
+    const tabId = sender?.tab?.id;
+    if (tabId == null) return { ok: true, learned: 'none', reason: 'no tab' };
 
-    let site = await matchFor(payload.url, { includeDisabled: true });
-    if (!site) {
-      site = await vault.upsertSite({
-        label: payload.title || new URL(payload.url).host,
-        urlPattern: defaultPatternFor(payload.url),
+    const site = await matchFor(payload.url, { includeDisabled: true });
+    if (site && diffCredentials(site, payload).kind === 'none') return { ok: true, learned: 'none' };
+
+    await session.set({ [learnKey(tabId)]: { payload, frameId: sender.frameId ?? 0, at: Date.now() } });
+    return { ok: true, learned: 'pending', ...verdictConfig(settings) };
+  },
+
+  // The page after a full-reload login asks whether it should judge one.
+  async [AP_MSG.LEARN_CHECK](payload, sender) {
+    const pending = await peekLearn(sender);
+    if (!pending) return { ok: true, pending: false };
+    return { ok: true, pending: true, ...verdictConfig(await vault.getSettings()) };
+  },
+
+  async [AP_MSG.LEARN_RESOLVE](payload, sender) {
+    const pending = await peekLearn(sender);
+    if (!pending) return { ok: true, learned: 'none' };
+    await session.remove(learnKey(sender.tab.id));
+    if (payload.result !== 'success') {
+      const site = await matchFor(pending.payload.url, { includeDisabled: true });
+      await vault.appendLog({
+        siteId: site?.id,
+        event: 'learn:skipped',
+        detail: `Login as ${pending.payload.username} was rejected, so nothing was saved`,
       });
+      return { ok: true, learned: 'none', reason: 'login rejected' };
     }
-    if (payload.fieldHints) {
-      site = await vault.upsertSite({ id: site.id, fieldHints: { ...site.fieldHints, ...payload.fieldHints } });
-    }
-
-    const diff = diffCredentials(site, payload);
-    if (diff.kind === 'none') return { ok: true, learned: 'none' };
-
-    let undoToken;
-    let message;
-    if (diff.kind === 'add') {
-      const cred = await vault.upsertCredential(site.id, diff.credential);
-      undoToken = await mintUndo({ kind: 'add', siteId: site.id, credentialId: cred.id });
-      message = `Saved login for ${cred.username}`;
-    } else {
-      await vault.upsertCredential(site.id, { id: diff.credentialId, password: payload.password });
-      undoToken = await mintUndo({
-        kind: 'update',
-        siteId: site.id,
-        credentialId: diff.credentialId,
-        previousPassword: diff.previousPassword,
-      });
-      message = `Updated password for ${diff.username}`;
-    }
-    await vault.appendLog({ siteId: site.id, event: `learn:${diff.kind}`, detail: message });
-    return { ok: true, learned: diff.kind, message, undoToken, siteId: site.id };
+    return commitLearn(pending.payload, await vault.getSettings());
   },
 
   async [AP_MSG.UNDO_LEARN](payload) {
@@ -220,12 +281,18 @@ const handlers = {
     const url = payload?.url ?? sender?.tab?.url ?? '';
     const tabId = payload?.tabId ?? sender?.tab?.id;
     const settings = await vault.getSettings();
-    const site = url ? await matchFor(url, { includeDisabled: true }) : null;
+    // The enabled match is the one auto-login will use; fall back to a disabled one
+    // only so a switched-off site can still be shown and switched back on.
+    const site = url ? (await matchFor(url)) ?? (await matchFor(url, { includeDisabled: true })) : null;
+    // Every stored instance of this address, so the popup can offer a switch.
+    const all = url ? await vault.listSites() : [];
+    const instances = url ? matchSites(all.map((s) => ({ ...s, enabled: true })), url) : [];
     return {
       ok: true,
       url,
       settings,
       site,
+      instances: instances.map((s) => ({ id: s.id, label: s.label, instance: s.instance ?? '' })),
       suggestedPattern: url.startsWith('http') ? defaultPatternFor(url) : '',
       activeCredentialId: site?.activeCredentialId ?? null,
       attempt: tabId == null ? null : await attempts.get(tabId),
@@ -261,8 +328,22 @@ const handlers = {
 
   async [AP_MSG.SET_ACTIVE_CREDENTIAL](payload) {
     const site = await vault.upsertSite({ id: payload.siteId, activeCredentialId: payload.credentialId });
-    // A fresh pick starts a fresh chain.
-    if (payload.tabId != null) await attempts.clear(payload.tabId);
+    // A fresh pick is an explicit user decision: it starts a fresh chain, even after
+    // an exhausted one, and the exhausted badge goes with it.
+    if (payload.tabId != null) {
+      await attempts.clear(payload.tabId);
+      await setBadge(payload.tabId, '');
+    }
+    return { ok: true, site };
+  },
+
+  async [AP_MSG.SET_ACTIVE_INSTANCE](payload) {
+    const site = await vault.upsertSite({ id: payload.siteId, pickedAt: Date.now() });
+    // Different instance, different credentials: whatever chain ran on this tab is moot.
+    if (payload.tabId != null) {
+      await attempts.clear(payload.tabId);
+      await setBadge(payload.tabId, '');
+    }
     return { ok: true, site };
   },
 
@@ -270,12 +351,15 @@ const handlers = {
     return { ok: true, settings: await vault.setSettings(payload.settings ?? payload) };
   },
 
-  async [AP_MSG.EXPORT_DATA]() {
+  async [AP_MSG.EXPORT_DATA](payload) {
+    if (payload.format === 'csv') return { ok: true, csv: await vault.exportCsv() };
     return { ok: true, json: await vault.exportJson() };
   },
 
   async [AP_MSG.IMPORT_DATA](payload) {
-    return { ok: true, ...(await vault.importJson(payload.json, payload.mode ?? 'merge')) };
+    const mode = payload.mode ?? 'merge';
+    if (payload.format === 'csv') return { ok: true, ...(await vault.importCsv(payload.text, mode)) };
+    return { ok: true, ...(await vault.importJson(payload.json ?? payload.text, mode)) };
   },
 
   async [AP_MSG.CLEAR_LOG]() {
@@ -314,8 +398,11 @@ AP_API.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
 AP_API.tabs.onRemoved.addListener((tabId) => {
   attempts.clear(tabId).catch(() => {});
+  session.remove(learnKey(tabId)).catch(() => {});
 });
 
-AP_API.runtime.onInstalled.addListener(() => {
+AP_API.runtime.onInstalled.addListener(({ reason }) => {
   vault.loadAll().catch(() => {});
+  // A brand-new user lands on the dashboard, where the introduction tour starts.
+  if (reason === 'install') AP_API.runtime.openOptionsPage().catch(() => {});
 });

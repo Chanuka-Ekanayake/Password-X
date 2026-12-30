@@ -65,3 +65,9 @@ test('the build emits a loadable manifest for both targets', () => {
     }
   }
 });
+
+test('chrome has a fixed key, so the extension id - and with it the stored data - survives updates', () => {
+  // Without "key", an unpacked extension's id comes from its folder path: unpacking an
+  // update into a new folder makes a new, empty extension. Never remove or change it.
+  assert.match(chrome.key ?? '', /^MIIB[A-Za-z0-9+/=]{300,}$/);
+});

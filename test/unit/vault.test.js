@@ -26,7 +26,7 @@ function fakeArea(seed = {}) {
   };
 }
 
-test('first load seeds defaults and persists them', async () => {
+test('first load returns defaults without writing - nothing to save yet, and no write to race', async () => {
   const area = fakeArea();
   const vault = createVault(area);
   const all = await vault.loadAll();
@@ -36,7 +36,9 @@ test('first load seeds defaults and persists them', async () => {
   assert.deepEqual(all.log, []);
   assert.equal(all.settings.globalEnabled, true);
   assert.equal(all.settings.maxAttempts, AP_DEFAULTS.settings.maxAttempts);
-  assert.equal(area.data.version, AP_DEFAULTS.version, 'defaults written back to storage');
+  assert.deepEqual(area.data, {}, 'a read never writes on a fresh install');
+  await createVault(area).setSettings({ toastEnabled: false });
+  assert.equal(area.data.version, AP_DEFAULTS.version, 'the first real change saves the whole document');
 });
 
 test('setSettings patches and keeps unspecified keys', async () => {
@@ -197,4 +199,92 @@ test('importJson rejects malformed input', async () => {
   await assert.rejects(() => vault.importJson('{nope', 'replace'), Error);
   await assert.rejects(() => vault.importJson('{"version":1}', 'replace'), Error);
   assert.deepEqual(await vault.listSites(), []);
+});
+
+test('concurrent mutations are serialised - none of them is lost', async () => {
+  // Real chrome.storage hands back copies, so an unqueued read-modify-write
+  // interleaving drops all but the last writer's change.
+  const area = fakeArea();
+  const cloning = { ...area, get: async (k) => structuredClone(await area.get(k)) };
+  const vault = createVault(cloning);
+  await Promise.all(Array.from({ length: 5 }, (_, i) => vault.appendLog({ event: `e${i}` })));
+  assert.equal((await vault.loadAll()).log.length, 5);
+});
+
+// --- Upgrades: data saved by an older version must load, unchanged in meaning ---
+
+test('old data is migrated in place: missing fields filled, nothing dropped, written back', async () => {
+  const area = fakeArea({
+    version: 1,
+    settings: { retryDelayMs: 2500 },
+    sites: [{ id: 's1', label: 'Old', urlPattern: 'https://old.com/*', credentials: [{ id: 'c1', username: 'u', password: 'p' }], custom: 'kept' }],
+    log: [],
+  });
+  const all = await createVault(area).loadAll();
+  assert.equal(all.version, AP_DEFAULTS.version);
+  const [s] = all.sites;
+  assert.equal(s.custom, 'kept', 'unknown fields survive an upgrade');
+  assert.equal(s.enabled, true);
+  assert.deepEqual(s.fieldHints, { user: null, pass: null, submit: null });
+  assert.equal(s.credentials[0].password, 'p');
+  assert.equal(s.credentials[0].priority, 0);
+  assert.equal(all.settings.retryDelayMs, 2500, 'the user\'s settings win over new defaults');
+  assert.equal(area.data.version, AP_DEFAULTS.version, 'the upgrade is persisted');
+});
+
+test('data from a NEWER version is never rewritten by an older build', async () => {
+  const future = { version: AP_DEFAULTS.version + 1, settings: {}, sites: [{ id: 'x', future: true }], log: [] };
+  const area = fakeArea(structuredClone(future));
+  await createVault(area).loadAll();
+  assert.deepEqual(area.data.sites, future.sites);
+  assert.equal(area.data.version, future.version);
+});
+
+test('importJson upgrades an old-version backup as it imports it', async () => {
+  const vault = createVault(fakeArea());
+  await vault.importJson(JSON.stringify({ version: 1, sites: [{ id: 'n1', label: 'x', urlPattern: 'https://x/*', credentials: [{ username: 'u', password: 'p' }] }] }), 'merge');
+  const [s] = await vault.listSites();
+  assert.ok(s.credentials[0].id, 'credentials get ids');
+  assert.equal(s.autoSubmit, true);
+});
+
+// --- CSV ---
+
+test('exportCsv -> importCsv replace reproduces sites and chains', async () => {
+  const vault = createVault(fakeArea());
+  const site = await vault.upsertSite({ label: 'HRM', instance: 'QA', urlPattern: 'http://localhost/HRM/*' });
+  await vault.upsertCredential(site.id, { username: 'a', password: '=1,"x"' });
+  await vault.upsertCredential(site.id, { username: 'b', password: ' 2 ' });
+  const csv = await vault.exportCsv();
+
+  const fresh = createVault(fakeArea());
+  const res = await fresh.importCsv(csv, 'replace');
+  assert.deepEqual(res, { sites: 1, added: 2, updated: 0, errors: [] });
+  const [s] = await fresh.listSites();
+  assert.deepEqual([s.label, s.instance, s.urlPattern], ['HRM', 'QA', 'http://localhost/HRM/*']);
+  assert.deepEqual(s.credentials.map((c) => [c.username, c.password]), [['a', '=1,"x"'], ['b', ' 2 ']]);
+});
+
+test('importCsv merge updates known usernames, adds new ones, and keeps everything else', async () => {
+  const vault = createVault(fakeArea());
+  const site = await vault.upsertSite({ label: 'HRM', instance: 'QA', urlPattern: 'http://localhost/HRM/*' });
+  await vault.upsertCredential(site.id, { username: 'Admin', password: 'old', lastSuccessAt: 5 });
+  await vault.upsertSite({ label: 'Untouched', urlPattern: 'https://u/*' });
+
+  const csv = 'url,instance,username,password\r\nhttp://localhost/HRM/*,qa,admin,new\r\nhttp://localhost/HRM/*,qa,second,p2\r\nhttp://localhost/HRM/*,Dev,dev,p3\r\n';
+  const res = await vault.importCsv(csv, 'merge');
+  assert.deepEqual(res, { sites: 1, added: 2, updated: 1, errors: [] });
+
+  const sites = await vault.listSites();
+  assert.equal(sites.length, 3, 'the Dev instance is a new site; Untouched stays');
+  const hrm = sites.find((s) => s.id === site.id);
+  assert.deepEqual(hrm.credentials.map((c) => [c.username, c.password]), [['Admin', 'new'], ['second', 'p2']]);
+  assert.equal(hrm.credentials[0].lastSuccessAt, 5, 'history of an updated credential is kept');
+});
+
+test('importCsv with only bad rows writes nothing and says why', async () => {
+  const vault = createVault(fakeArea());
+  await vault.upsertSite({ label: 'keep', urlPattern: 'https://k/*' });
+  await assert.rejects(() => vault.importCsv('url,username,password\r\nnope,u,p\r\n', 'replace'), /line 2/);
+  assert.equal((await vault.listSites()).length, 1, 'a failed replace must not wipe the vault');
 });

@@ -1,6 +1,6 @@
 {
   "name": "autopassword",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "KeePass-style auto-type and auto-login for the browser, with multi-credential failover.",
   "private": true,
   "type": "module",
