@@ -11,6 +11,6 @@
     "test:all": "node build.mjs && npm test && npm run test:e2e"
   },
   "devDependencies": {
-    "puppeteer": "^24.10.0"
+    "puppeteer": "^26.3.0"
   }
 }
