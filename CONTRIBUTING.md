@@ -11,7 +11,7 @@ Thanks for helping. This page covers how to get set up, how to make a change, an
 
 ## Set up
 
-You need Node.js 18 or later and Chrome.
+You need Node.js 22 or later (the test commands rely on it) and Chrome.
 
 ```sh
 git clone https://github.com/Chanuka-Ekanayake/Password-X.git
