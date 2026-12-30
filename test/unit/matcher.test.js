@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { globToRegExp, defaultPatternFor, matchSite, orderCredentials } from '../../src/background/matcher.js';
+import { globToRegExp, defaultPatternFor, matchSite, matchSites, orderCredentials } from '../../src/background/matcher.js';
 
 const site = (over) => ({ id: over.urlPattern, enabled: true, credentials: [], ...over });
 
@@ -63,4 +63,22 @@ test('orderCredentials puts the most recent success first, then priority', () =>
 
 test('orderCredentials copes with an empty list', () => {
   assert.deepEqual(orderCredentials([]), []);
+});
+
+test('instances: equally specific matches are all returned, most recently picked first', () => {
+  const a = site({ id: 'a', urlPattern: 'http://localhost:5000/*', instance: 'Dev DB' });
+  const b = site({ id: 'b', urlPattern: 'http://localhost:5000/*', instance: 'QA DB', pickedAt: 20 });
+  const other = site({ id: 'o', urlPattern: 'http://localhost:*' });
+  const sameLength = site({ id: 's', urlPattern: 'http://LOCALHOST:5000/*', pickedAt: 99 });
+  const url = 'http://localhost:5000/login';
+  assert.deepEqual(matchSites([a, b, other], url).map((s) => s.id), ['b', 'a'], 'the less specific site is not an instance');
+  assert.equal(matchSite([a, b, other], url).id, 'b', 'the picked instance is the one used');
+  assert.equal(matchSite([a, { ...b, pickedAt: undefined }], url).id, 'a', 'nothing picked: first stored wins, as before');
+  const tie = [a, site({ id: 't', urlPattern: 'http://localhost:5000/*/*', pickedAt: 99 })];
+  assert.deepEqual(matchSites(tie, 'http://localhost:5000/x/login').map((s) => s.id), ['a'], 'a different pattern of equal length is not an instance');
+  assert.deepEqual(matchSites([a, sameLength], url).map((s) => s.id), ['s', 'a'], 'instance grouping ignores case');
+});
+
+test('patterns match case-insensitively, so a hand-typed host in capitals still matches', () => {
+  assert.ok(globToRegExp('http://MyAppServer/HRM/*').test('http://myappserver/HRM/login'));
 });

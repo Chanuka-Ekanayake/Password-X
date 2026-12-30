@@ -4,6 +4,8 @@
 // to the background followed by a re-read, so what is on screen is always what
 // the background actually stored.
 
+import { createTour, POPUP_STEPS } from './tour.js';
+
 const el = (id) => document.getElementById(id);
 
 const ui = {
@@ -12,6 +14,8 @@ const ui = {
   globalEnabledText: el('global-enabled-text'),
   host: el('host'),
   pattern: el('pattern'),
+  instanceRow: el('instance-row'),
+  instanceSelect: el('instance-select'),
   chainPanel: el('chain-panel'),
   chain: el('chain'),
   chainCount: el('chain-count'),
@@ -34,6 +38,7 @@ let tab = null;
 let settings = {};
 let site = null;
 let activeCredentialId = null;
+let instances = [];
 
 // --- Talking to the background ---------------------------------------------
 
@@ -82,6 +87,7 @@ async function load() {
   settings = reply.settings ?? {};
   site = reply.site ?? null;
   activeCredentialId = reply.activeCredentialId ?? null;
+  instances = reply.instances ?? [];
   render();
 }
 
@@ -98,11 +104,12 @@ function ago(timestamp) {
 }
 
 // Mirrors the background's ordering rule so the popup can show the chain in the
-// order it will actually be walked: proven credentials first, then priority.
+// order it will actually be walked: the picked set, then proven ones, then priority.
 function orderCredentials(credentials) {
+  const rank = (c) => (c.id === activeCredentialId ? Infinity : Number(c.lastSuccessAt) || 0);
   return [...credentials].sort((a, b) => {
-    const as = Number(a.lastSuccessAt) || 0;
-    const bs = Number(b.lastSuccessAt) || 0;
+    const as = rank(a);
+    const bs = rank(b);
     if (as !== bs) return bs - as;
     return (a.priority ?? 0) - (b.priority ?? 0);
   });
@@ -169,7 +176,7 @@ function renderChain() {
   const activeId = activeCredentialId ?? credentials[0]?.id ?? null;
 
   ui.chain.replaceChildren();
-  ui.chainCount.textContent = credentials.length ? `${credentials.length} sets` : '';
+  ui.chainCount.textContent = credentials.length ? `${credentials.length} ${credentials.length === 1 ? 'set' : 'sets'}` : '';
 
   if (!credentials.length) {
     ui.chainHint.textContent = 'Nothing stored for this site yet. Add a set in the dashboard, or just log in once and it will be learned.';
@@ -180,6 +187,16 @@ function renderChain() {
   credentials.forEach((credential, index) => {
     ui.chain.append(credentialRow(credential, index, credential.id === activeId));
   });
+}
+
+const instanceName = (s) => s.instance || s.label || 'Unnamed';
+
+// Only when this address is saved more than once; one instance needs no choice.
+function renderInstances() {
+  ui.instanceRow.hidden = instances.length < 2;
+  ui.instanceSelect.replaceChildren(
+    ...instances.map((inst) => new Option(instanceName(inst), inst.id, false, inst.id === site?.id))
+  );
 }
 
 function render() {
@@ -193,6 +210,7 @@ function render() {
   if (!isWebPage(tab?.url)) {
     ui.host.textContent = 'Not a web page';
     ui.pattern.textContent = 'AutoPassword works on http and https pages.';
+    ui.instanceRow.hidden = true;
     ui.chainPanel.hidden = true;
     ui.togglesPanel.hidden = true;
     ui.actions.hidden = true;
@@ -204,6 +222,7 @@ function render() {
 
   if (!site) {
     ui.pattern.textContent = 'Not configured yet';
+    ui.instanceRow.hidden = true;
     ui.chainPanel.hidden = true;
     ui.togglesPanel.hidden = true;
     ui.actions.hidden = true;
@@ -213,6 +232,14 @@ function render() {
   }
 
   ui.pattern.textContent = site.urlPattern ?? '';
+  // With a dropdown below, a tag beside the host would just repeat it.
+  if (site.instance && instances.length < 2) {
+    const tag = document.createElement('span');
+    tag.className = 'instance-tag';
+    tag.textContent = site.instance;
+    ui.host.append(tag);
+  }
+  renderInstances();
   ui.unconfigured.hidden = true;
   ui.chainPanel.hidden = false;
   ui.togglesPanel.hidden = false;
@@ -245,7 +272,7 @@ for (const [control, key, onText, offText] of [
   control.addEventListener('change', (event) => {
     mutate(
       AP_MSG.SAVE_SITE,
-      { site: { ...site, [key]: event.target.checked } },
+      { site: { id: site.id, [key]: event.target.checked } },
       event.target.checked ? onText : offText
     );
   });
@@ -258,7 +285,7 @@ ui.chain.addEventListener('click', (event) => {
   const credential = (site.credentials ?? []).find((c) => c.id === credentialId);
   mutate(
     AP_MSG.SET_ACTIVE_CREDENTIAL,
-    { siteId: site.id, credentialId },
+    { siteId: site.id, credentialId, tabId: tab?.id },
     `${credential?.username ?? 'That set'} goes first now.`
   );
 });
@@ -270,7 +297,24 @@ ui.loginNow.addEventListener('click', async () => {
     setStatus(reply.error || 'Could not start the login.', 'error');
     return;
   }
+  if (reply.action === 'none') {
+    const why = {
+      'no-site': 'No switched-on site matches this page, so nothing was filled.',
+      'no-credentials': 'There is no credential set to fill with.',
+    }[reply.reason];
+    setStatus(why || 'Nothing to fill here.', 'error');
+    return;
+  }
   setStatus('Sent to the page.', 'ok');
+});
+
+ui.instanceSelect.addEventListener('change', (event) => {
+  const option = event.target.selectedOptions[0];
+  mutate(
+    AP_MSG.SET_ACTIVE_INSTANCE,
+    { siteId: option.value, tabId: tab?.id },
+    `Using ${option.textContent}. Reload the page, or press Log in now.`
+  );
 });
 
 ui.saveSite.addEventListener('click', () => {
@@ -293,9 +337,21 @@ ui.editSite.addEventListener('click', () => {
   window.close();
 });
 
+const tour = createTour({
+  steps: POPUP_STEPS,
+  onDone() {
+    if (settings.popupTourSeen !== true) send(AP_MSG.SAVE_SETTINGS, { settings: { popupTourSeen: true } });
+    settings.popupTourSeen = true;
+  },
+});
+el('start-tour').addEventListener('click', () => tour.start());
+
 ui.openOptions.addEventListener('click', () => {
   AP_API.runtime.openOptionsPage();
   window.close();
 });
 
-load();
+// First time the popup is opened, it introduces itself.
+load().then(() => {
+  if (settings.popupTourSeen !== true) tour.start();
+});

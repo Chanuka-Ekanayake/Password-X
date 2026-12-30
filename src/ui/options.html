@@ -61,11 +61,14 @@
         </button>
       </nav>
 
+      <span class="topbar-end">
+      <button type="button" class="btn-quiet" id="start-tour">Tour</button>
       <label class="switch" for="global-enabled">
         <span class="switch-text" id="global-enabled-text">Active</span>
         <input type="checkbox" id="global-enabled" />
         <span class="switch-track"></span>
       </label>
+      </span>
     </header>
 
     <main class="shell">
@@ -93,7 +96,10 @@
           <article id="detail" hidden>
             <header class="detail-head">
               <h2 id="detail-title">Site</h2>
-              <button type="button" class="btn btn-danger" id="delete-site">Delete site</button>
+              <div class="detail-actions">
+                <button type="button" class="btn" id="add-instance">Add instance</button>
+                <button type="button" class="btn btn-danger" id="delete-site">Delete site</button>
+              </div>
             </header>
 
             <div class="confirm" id="delete-site-confirm" hidden>
@@ -113,13 +119,19 @@
                 <input type="text" id="site-label" autocomplete="off" />
               </label>
               <label class="field">
+                <span>Instance</span>
+                <input type="text" id="site-instance" autocomplete="off" placeholder="e.g. Local, App server, QA DB" />
+              </label>
+              <label class="field">
                 <span>Address pattern</span>
                 <input type="text" id="site-pattern" class="code" autocomplete="off" spellcheck="false" />
               </label>
             </div>
             <p class="hint">
               <code>*</code> stands in for anything, so <code>https://mail.example.com/*</code>
-              covers the whole site.
+              covers the whole site, and <code>*://*/HRM/*</code> covers that path on any host.
+              Save the same address more than once as separate instances when one URL can point
+              at different environments; the popup lets you switch between them.
             </p>
 
             <ul class="toggles">
@@ -189,6 +201,11 @@
               <small class="note">Milliseconds to watch after pressing Sign in before calling it a failure.</small>
             </label>
             <label class="field">
+              <span>Give slow servers up to</span>
+              <input type="number" id="set-verify" min="1000" max="120000" step="1000" />
+              <small class="note">Milliseconds. While the page still looks busy (form locked, spinner, password still in the box) it is not judged yet.</small>
+            </label>
+            <label class="field">
               <span>Stop after</span>
               <input type="number" id="set-maxattempts" min="1" max="10" step="1" />
               <small class="note">The hard cap across every site. Keeps a bad chain from locking an account.</small>
@@ -227,26 +244,52 @@
         <section class="block" aria-labelledby="data-rubric">
           <h2 class="rubric" id="data-rubric">Your data</h2>
           <p class="hint">
-            Everything is stored unencrypted in this browser profile. An exported file holds your
-            passwords in plain text — keep it somewhere you would keep the passwords themselves.
+            Your sites and passwords stay in this browser when AutoPassword is updated. Download a
+            copy before reinstalling it or moving to another browser. Files hold your passwords in
+            plain text, so keep them somewhere you would keep the passwords themselves.
           </p>
+
+          <h3 class="subhead">Download</h3>
           <div class="data-row">
-            <button type="button" class="btn" id="export-data">Export to a file</button>
+            <button type="button" class="btn" id="export-csv">Download as spreadsheet (CSV)</button>
+            <button type="button" class="btn" id="export-data">Download full backup (JSON)</button>
           </div>
+          <p class="note">
+            The spreadsheet has one row per login: name, instance, url, username, password, note.
+            The full backup also keeps your settings and login history.
+          </p>
+
+          <h3 class="subhead">Upload a CSV or JSON file</h3>
           <div class="data-row">
             <label class="field field-inline">
-              <span class="sr-only">File to import</span>
-              <input type="file" id="import-file" accept="application/json,.json" />
+              <span class="sr-only">CSV or JSON file to upload</span>
+              <input type="file" id="import-file" accept=".csv,text/csv,.json,application/json" />
             </label>
             <label class="field field-inline">
-              <span>Import as</span>
+              <span>Upload as</span>
               <select id="import-mode">
-                <option value="merge">Merge with what is here</option>
+                <option value="merge">Add to what is here</option>
                 <option value="replace">Replace everything</option>
               </select>
             </label>
-            <button type="button" class="btn" id="import-data">Import</button>
+            <button type="button" class="btn btn-primary" id="import-data">Upload</button>
           </div>
+          <div class="confirm" id="import-confirm" hidden>
+            <p class="confirm-text">
+              Replace every site and password here with the contents of
+              <strong id="import-confirm-name"></strong>? Anything not in the file is deleted.
+            </p>
+            <div class="confirm-actions">
+              <button type="button" class="btn btn-danger" id="import-confirm-yes">Replace everything</button>
+              <button type="button" class="btn" id="import-confirm-no">Cancel</button>
+            </div>
+          </div>
+          <p class="note">
+            Starting fresh? <button type="button" class="text-link" id="download-template">Download the
+            template</button>, fill in one row per login, and upload it. Rows with the same url and
+            instance become one site, tried top to bottom. "Add to what is here" updates the password
+            of a username that already exists and adds the rest.
+          </p>
         </section>
       </section>
 

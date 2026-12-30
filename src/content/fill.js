@@ -43,6 +43,7 @@ globalThis.AP = globalThis.AP || {};
     if (o.user && o.username) { filled = setValue(o.user, o.username) || filled; last = o.user; }
     if (o.pass && o.password) { filled = setValue(o.pass, o.password) || filled; last = o.pass; }
     if (!filled || o.autoSubmit === false) return { filled, submitted: false };
+    if (o.beforeSubmit) o.beforeSubmit();
     return { filled, submitted: submit(o.form, o.submit, o.pass || last) };
   }
 

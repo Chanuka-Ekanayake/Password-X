@@ -32,8 +32,14 @@
     // The point of this fixture: the verdict lands well after the submit, so a
     // watcher that gives up too early sees a still-present login form and calls
     // a good credential a failure.
-    const DELAY_MS = 2500;
+    // ?lock=1 disables the fields and the button while verifying, as many real
+    // apps do - a disabled password box must not read as "the form went away".
+    const params = new URLSearchParams(location.search);
+    const DELAY_MS = Number(params.get('delay')) || 2500;
+    const LOCK = params.get('lock') === '1';
     window.__ap = { attempts: [], delayMs: DELAY_MS };
+    const lockable = ['u', 'p', 'submit'].map((id) => document.getElementById(id));
+    const setLocked = (on) => { if (LOCK) for (const el of lockable) el.disabled = on; };
 
     const app = document.getElementById('app');
     const setStatus = (s) => {
@@ -50,10 +56,12 @@
       const stale = document.getElementById('error');
       if (stale) stale.remove();
       document.getElementById('pending').hidden = false;
+      setLocked(true);
       setStatus('pending');
 
       setTimeout(() => {
         document.getElementById('pending').hidden = true;
+        setLocked(false);
         if (accepts(username, password)) {
           app.remove();
           document.getElementById('dashboard').hidden = false;

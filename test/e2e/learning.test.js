@@ -114,3 +114,50 @@ test('undo restores the previous password', async (t) => {
   assert.equal(stored.length, 1);
   assert.equal(stored[0].password, 'stale-password', 'undo must restore the previous password');
 });
+
+// A mistyped password must never overwrite the stored one: learning waits for
+// the site to accept the login.
+test('a typo that the site rejects is not learned (same-page login)', async (t) => {
+  const s = site({ label: 'typo-spa', autoSubmit: false, credentials: [cred(GOOD.username, GOOD.password)] });
+  const h = await startHarness({ settings: MANUAL, sites: [s] });
+  t.after(() => h.close());
+
+  const page = await h.open('spa-error.html');
+  await wait(2000);
+  await signInByHand(page, GOOD.username, 'correct-hors'); // typo
+  await waitForState(page, 'error');
+  await wait(4000); // well past the verdict window
+
+  const stored = (await h.getVault()).sites[0].credentials;
+  assert.equal(stored.length, 1);
+  assert.equal(stored[0].password, GOOD.password, 'the good stored password must survive a typo');
+});
+
+test('a typo that the site rejects is not learned (login that reloads the page)', async (t) => {
+  const s = site({ label: 'typo-reload', autoSubmit: false, credentials: [cred(GOOD.username, GOOD.password)] });
+  const h = await startHarness({ settings: MANUAL, sites: [s] });
+  t.after(() => h.close());
+
+  const page = await h.open('simple.html');
+  await wait(2000);
+  await Promise.all([page.waitForNavigation(), signInByHand(page, GOOD.username, 'correct-hors')]);
+  await waitForState(page, 'error');
+  await wait(4000);
+
+  const stored = (await h.getVault()).sites[0].credentials;
+  assert.equal(stored[0].password, GOOD.password, 'the good stored password must survive a typo');
+});
+
+test('a corrected password is learned after a login that reloads the page', async (t) => {
+  const s = site({ label: 'learn-reload', autoSubmit: false, credentials: [cred(GOOD.username, 'stale-password')] });
+  const h = await startHarness({ settings: MANUAL, sites: [s] });
+  t.after(() => h.close());
+
+  const page = await h.open('simple.html');
+  await wait(2000);
+  await Promise.all([page.waitForNavigation(), signInByHand(page, GOOD.username, GOOD.password)]);
+  await waitForState(page, 'success');
+
+  const vault = await waitForVault(h, (v) => v.sites[0].credentials[0].password === GOOD.password);
+  assert.equal(vault.sites[0].credentials[0].password, GOOD.password);
+});

@@ -1,57 +1,49 @@
 /* AutoPassword design tokens.
  *
- * Direction: lock hardware. The ground is cold machined ink, the one accent is
- * brass (the key), and the two signal colours are the things that happen to
- * brass over time: patina for a credential that worked, oxide for one that did
- * not. Nothing in popup.css or options.css hard-codes a colour; it all comes
- * from here, so the light-scheme block below is the only place the palette
- * flips.
+ * Direction: a calm developer tool. Cool graphite ground, one cobalt accent for
+ * "this is what will be used", green and red only for "worked" and "failed".
+ * Nothing in popup.css or options.css hard-codes a colour; the light-scheme block
+ * below is the only place the palette flips.
  */
 
 :root {
   color-scheme: dark;
 
   /* --- Ground and surfaces ------------------------------------------- */
-  --ground: #0e1118;
-  --surface: #141924;
-  --surface-raised: #1b2130;
-  --surface-sunken: #0a0d13;
-  --hairline: #252c3d;
-  --hairline-soft: #1d2433;
+  --ground: #0f1419;
+  --surface: #171d25;
+  --surface-raised: #1f2731;
+  --surface-sunken: #12171e;
+  --hairline: #2b3542;
+  --hairline-soft: #222b36;
 
   /* --- Text ----------------------------------------------------------- */
-  --text-1: #eceff6;
-  --text-2: #a7b0c4;
-  --text-3: #808ba3;
-  --text-on-brass: #171b24;
+  --text-1: #e8edf4;
+  --text-2: #aab4c3;
+  --text-3: #8592a5;
+  --text-on-accent: #ffffff;
 
-  /* --- Brass: the single accent ---------------------------------------- */
-  --brass: #e3a82f;
-  --brass-bright: #f2c45c;
-  --brass-deep: #b9821d;
-  --brass-wash: #2a2415;
-  --brass-text: #f2c45c;
+  /* --- Accent: the one colour that means "selected / will be used" --- */
+  --accent: #4c7dff;
+  --accent-strong: #6e95ff;
+  --accent-deep: #3461d9;
+  --accent-wash: #1a2540;
+  --accent-text: #8fadff;
 
-  /* --- Signals: what brass turns into ---------------------------------- */
-  --patina: #3fb9a0;
-  --patina-wash: #112a26;
-  --oxide: #e2564f;
-  --oxide-wash: #2b1618;
-  --oxide-text: #f08a84;
+  /* --- Signals --------------------------------------------------------- */
+  --ok: #2fb37f;
+  --ok-wash: #11291f;
+  --bad: #e5485d;
+  --bad-wash: #2c151a;
+  --bad-text: #ff8a98;
 
   /* --- Type ------------------------------------------------------------ */
-  /* Condensed industrial grotesque for anything that behaves like a plate
-   * stamped on hardware. Bahnschrift ships with Windows 10+, DIN Alternate
-   * with macOS; Arial Narrow is the floor. */
-  --font-display: 'Bahnschrift', 'DIN Alternate', 'DIN Condensed',
-    'Liberation Sans Narrow', 'Arial Narrow', system-ui, sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', -apple-system,
+    BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif;
   --font-ui: 'Segoe UI Variable Text', 'Segoe UI', -apple-system,
     BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-  /* Bahnschrift and DIN Alternate both carry a width axis; narrowing it is
-   * what makes the display face read as stamped hardware rather than as yet
-   * another bold sans. Faces without the axis simply ignore this. */
-  --display-width: 87.5%;
-  /* Credentials only. Passwords need 0/O and 1/l to be distinguishable. */
+  --display-width: 100%;
+  /* Usernames and address patterns only: 0/O and 1/l must be distinguishable. */
   --font-code: 'Cascadia Mono', 'Consolas', ui-monospace, 'SF Mono', 'Menlo',
     'DejaVu Sans Mono', monospace;
 
@@ -59,16 +51,16 @@
   --fs-sm: 0.75rem; /* 12px */
   --fs-base: 0.84375rem; /* 13.5px */
   --fs-md: 0.9375rem; /* 15px */
-  --fs-lg: 1.1875rem; /* 19px */
-  --fs-xl: 1.5rem; /* 24px */
-  --fs-display: 1.875rem; /* 30px */
+  --fs-lg: 1.125rem; /* 18px */
+  --fs-xl: 1.375rem; /* 22px */
+  --fs-display: 1.75rem; /* 28px */
 
-  --lh-tight: 1.15;
-  --lh-snug: 1.35;
+  --lh-tight: 1.2;
+  --lh-snug: 1.4;
   --lh-body: 1.55;
 
-  --tracking-display: 0.01em;
-  --tracking-wide: 0.06em;
+  --tracking-display: -0.01em;
+  --tracking-wide: 0.01em;
 
   /* --- Space ------------------------------------------------------------ */
   --sp-1: 2px;
@@ -80,62 +72,62 @@
   --sp-7: 32px;
   --sp-8: 48px;
 
-  /* --- Radii: hierarchy, not one value everywhere ----------------------- */
-  --r-xs: 3px;
-  --r-sm: 6px;
+  /* --- Radii: controls small, containers larger ------------------------- */
+  --r-xs: 4px;
+  --r-sm: 7px;
   --r-md: 10px;
   --r-lg: 14px;
   --r-pill: 999px;
 
   /* --- Depth ------------------------------------------------------------ */
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.45);
-  --shadow-2: 0 10px 28px -8px rgb(0 0 0 / 0.65);
-  --inset-top: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-2: 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --inset-top: inset 0 1px 0 rgb(255 255 255 / 0.04);
 
   /* --- Motion ----------------------------------------------------------- */
   --dur-1: 120ms;
-  --dur-2: 220ms;
-  --dur-3: 320ms;
+  --dur-2: 200ms;
+  --dur-3: 280ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   /* --- Focus ------------------------------------------------------------ */
-  --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--brass-bright);
+  --focus-ring: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent);
 
   /* --- Fixed metrics ----------------------------------------------------- */
-  --popup-width: 372px;
+  --popup-width: 380px;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
 
-    --ground: #e9ecf2;
+    --ground: #f4f6f9;
     --surface: #ffffff;
-    --surface-raised: #f4f6fa;
-    --surface-sunken: #dfe3ec;
-    --hairline: #c7cdda;
-    --hairline-soft: #dde1ea;
+    --surface-raised: #f7f9fc;
+    --surface-sunken: #eef1f5;
+    --hairline: #d5dbe4;
+    --hairline-soft: #e4e8ee;
 
-    --text-1: #141924;
-    --text-2: #4a5468;
-    --text-3: #67718a;
-    --text-on-brass: #1a1304;
+    --text-1: #121821;
+    --text-2: #46505e;
+    --text-3: #687385;
+    --text-on-accent: #ffffff;
 
-    --brass: #cf9826;
-    --brass-bright: #e8b23c;
-    --brass-deep: #8a6212;
-    --brass-wash: #fbf0d6;
-    --brass-text: #7d5810;
+    --accent: #2457e6;
+    --accent-strong: #3b6cf2;
+    --accent-deep: #1a45bf;
+    --accent-wash: #e8eefd;
+    --accent-text: #1a45bf;
 
-    --patina: #0e8871;
-    --patina-wash: #dcf2ed;
-    --oxide: #c0392f;
-    --oxide-wash: #fae1df;
-    --oxide-text: #99281f;
+    --ok: #13805a;
+    --ok-wash: #e2f4ec;
+    --bad: #c8293f;
+    --bad-wash: #fce8ea;
+    --bad-text: #a3192d;
 
-    --shadow-1: 0 1px 2px rgb(20 25 36 / 0.1);
-    --shadow-2: 0 10px 28px -10px rgb(20 25 36 / 0.3);
-    --inset-top: inset 0 1px 0 rgb(255 255 255 / 0.8);
+    --shadow-1: 0 1px 2px rgb(18 24 33 / 0.08);
+    --shadow-2: 0 12px 32px -14px rgb(18 24 33 / 0.25);
+    --inset-top: inset 0 1px 0 rgb(255 255 255 / 0.7);
   }
 }
 
@@ -195,8 +187,8 @@ p {
 }
 
 ::selection {
-  background: var(--brass);
-  color: var(--text-on-brass);
+  background: var(--accent);
+  color: var(--text-on-accent);
 }
 
 /* --- Buttons ------------------------------------------------------------- */
@@ -222,7 +214,7 @@ p {
 
 .btn:hover {
   background: color-mix(in oklab, var(--surface-raised) 80%, var(--text-1));
-  border-color: color-mix(in oklab, var(--hairline) 60%, var(--brass));
+  border-color: color-mix(in oklab, var(--hairline) 60%, var(--accent));
 }
 
 .btn:active {
@@ -235,40 +227,45 @@ p {
 }
 
 .btn-primary {
-  background: var(--brass);
-  border-color: var(--brass-deep);
-  color: var(--text-on-brass);
-  font-family: var(--font-display);
-  font-stretch: var(--display-width);
-  font-size: var(--fs-md);
+  background: var(--accent);
+  border-color: var(--accent-deep);
+  color: var(--text-on-accent);
   font-weight: 600;
-  letter-spacing: var(--tracking-display);
+  box-shadow: var(--shadow-1);
 }
 
 .btn-primary:hover {
-  background: var(--brass-bright);
-  border-color: var(--brass);
+  background: var(--accent-strong);
+  border-color: var(--accent);
 }
 
 .btn-danger {
-  background: var(--oxide-wash);
-  border-color: color-mix(in oklab, var(--oxide) 45%, transparent);
-  color: var(--oxide-text);
+  background: var(--bad-wash);
+  border-color: color-mix(in oklab, var(--bad) 45%, transparent);
+  color: var(--bad-text);
 }
 
 .btn-danger:hover {
-  background: color-mix(in oklab, var(--oxide-wash) 70%, var(--oxide));
-  border-color: var(--oxide);
+  background: color-mix(in oklab, var(--bad-wash) 70%, var(--bad));
+  border-color: var(--bad);
 }
 
+/* Standalone (never paired with .btn): a low-emphasis action - Tour, Delete set. */
 .btn-quiet {
-  min-height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 28px;
   padding: 0 var(--sp-3);
-  border-color: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
   background: transparent;
-  box-shadow: none;
   color: var(--text-2);
+  font-family: var(--font-ui);
   font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
 }
 
 .btn-quiet:hover {
@@ -277,16 +274,25 @@ p {
   color: var(--text-1);
 }
 
+/* A button that reads as an inline text link. */
+.text-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
 /* --- Rubric: the small plate that names a region ------------------------- */
 
 .rubric {
   margin: 0;
   color: var(--text-3);
-  font-family: var(--font-display);
-  font-stretch: var(--display-width);
   font-size: var(--fs-sm);
   font-weight: 600;
-  letter-spacing: var(--tracking-wide);
 }
 
 /* --- Fields -------------------------------------------------------------- */
@@ -308,7 +314,7 @@ input[type='password'],
 select,
 textarea {
   width: 100%;
-  min-height: 32px;
+  min-height: 34px;
   padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--hairline);
   border-radius: var(--r-sm);
@@ -327,7 +333,15 @@ textarea::placeholder {
 input:hover,
 select:hover,
 textarea:hover {
-  border-color: color-mix(in oklab, var(--hairline) 55%, var(--brass));
+  border-color: color-mix(in oklab, var(--hairline) 55%, var(--accent));
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 25%, transparent);
 }
 
 textarea {
@@ -383,13 +397,13 @@ textarea {
 }
 
 .switch input:checked + .switch-track {
-  background: var(--brass-wash);
-  border-color: var(--brass-deep);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .switch input:checked + .switch-track::after {
   transform: translateX(16px);
-  background: var(--brass);
+  background: #fff;
 }
 
 .switch input:focus-visible + .switch-track {
@@ -415,11 +429,78 @@ textarea {
 }
 
 .status[data-tone='ok'] {
-  color: var(--patina);
+  color: var(--ok);
 }
 
 .status[data-tone='error'] {
-  background: var(--oxide-wash);
-  border-top-color: var(--oxide);
-  color: var(--oxide-text);
+  background: var(--bad-wash);
+  border-top-color: var(--bad);
+  color: var(--bad-text);
 }
+
+/* --- Introduction tour ---------------------------------------------------------- */
+
+.tour-blocker {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+.tour-blocker.dim {
+  background: rgb(8 12 18 / 0.62);
+}
+
+/* The spotlight: a hole cut in a dimmed page, drawn by one huge shadow. */
+.tour-spot {
+  position: fixed;
+  z-index: 101;
+  border-radius: var(--r-md);
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 100vmax rgb(8 12 18 / 0.62);
+  pointer-events: none;
+  transition: left var(--dur-3) var(--ease), top var(--dur-3) var(--ease),
+    width var(--dur-3) var(--ease), height var(--dur-3) var(--ease);
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 102;
+  display: grid;
+  gap: var(--sp-3);
+  width: min(380px, calc(100vw - 24px));
+  padding: var(--sp-5) var(--sp-5) var(--sp-4);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  transition: left var(--dur-3) var(--ease), top var(--dur-3) var(--ease);
+}
+
+.tour-step {
+  color: var(--accent-text);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tour-title {
+  font-size: var(--fs-lg);
+}
+
+.tour-body {
+  color: var(--text-2);
+  line-height: var(--lh-body);
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-top: var(--sp-2);
+}
+
+.tour-nav {
+  display: inline-flex;
+  gap: var(--sp-3);
+}
+
